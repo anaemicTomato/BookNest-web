@@ -35,7 +35,20 @@
   width: 100%;
   max-width: 330px;
   display: grid;
-  gap: 12px;
+  gap: 14px;
+}
+
+.login-form .MuiInputBase-root {
+  height: 48px;
+}
+
+.login-form .MuiInputBase-input {
+  font-size: 14px;
+}
+
+.login-form .MuiInputBase-input::placeholder {
+  font-size: 14px;
+  opacity: 1;
 }
 
 /* two classes, so this wins over MUI's own button styles */
@@ -65,10 +78,15 @@
   gap: 24px;
 }
 
+
 .login-art .books {
-  width: min(260px, 60%);
+  width: clamp(350px, 45vw, 550px);
+  max-width: 95%;
   height: auto;
+  object-fit: contain;
+  display: block;
 }
+
 
 .login-art p {
   margin: 0;

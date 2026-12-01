@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import {
-  Alert, Avatar, Button, Chip, CircularProgress, InputAdornment, Paper,
-  Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip,
+  Alert, Avatar, Button, Chip, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow,
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
 import PageHeader from "../../components/PageHeader";
+import ListCard from "../../components/ListCard";
+import SearchField from "../../components/SearchField";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import MemberFormModal from "../../components/MemberFormModal";
+import RegistrationRequestsModal from "../../components/RegistrationRequestsModal";
 import Toast from "../../components/Toast";
-import { getStaffMembers, setMemberActive } from "../../api/staff";
+import { getPendingRegistrations, getStaffMembers, setMemberActive } from "../../api/staff";
 import { deleteMember } from "../../api/admin";
 import { useAuth } from "../../auth/AuthContext";
-import "./Members.css";
 
 const initials = (name) =>
   name.split(" ").slice(0, 2).map((word) => word[0]).join("");
@@ -25,12 +26,16 @@ export default function Members() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";   // only an admin sees the Delete button
   const [rows, setRows] = useState(null);
+  const [pending, setPending] = useState([]);   // registration requests waiting for approval
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState(null);
+
+  const [form, setForm] = useState(null);       // { member } while the Add/Edit window is open (null member = adding)
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const [target, setTarget] = useState(null);   // member waiting for deactivate confirmation
-  const [deleting, setDeleting] = useState(null); // member waiting for delete confirmation
+  const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -51,6 +56,21 @@ export default function Members() {
       clearTimeout(timer);
     };
   }, [search, reloadKey]);
+
+  // The registration requests are loaded on their own, so the button's counter is always up to date
+  useEffect(() => {
+    let ignore = false;
+    getPendingRegistrations()
+      .then((data) => {
+        if (!ignore) setPending(data);
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
 
@@ -82,39 +102,29 @@ export default function Members() {
     }
   }
 
+  const waiting = pending.length;
+
   return (
     <>
       <PageHeader title="Members" subtitle="Manage member accounts." />
 
-      <Paper elevation={0} className="staff-members-card">
-        <div className="staff-members-toolbar">
-          <TextField
-            fullWidth
-            placeholder="Search by name, email or member ID"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <Tooltip title="Needs the Register endpoint (module A)">
-            <span>
-              <Button variant="contained" disabled>
-                Add member
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
+      {error && <Alert severity="error">{error}</Alert>}
 
-        {error && <Alert severity="error">{error}</Alert>}
-        {!rows && !error && <CircularProgress className="staff-members-spinner" />}
-        {rows && rows.length === 0 && <p className="staff-members-muted">No members found.</p>}
+      <ListCard
+        toolbar={
+          <div className="list-card-row">
+            <SearchField value={search} onChange={setSearch} placeholder="Search by name, email or member ID" />
+            <Button variant="outlined" disabled={waiting === 0} onClick={() => setRequestsOpen(true)}>
+              Registration requests{waiting > 0 ? ` (${waiting})` : ""}
+            </Button>
+            <Button variant="contained" onClick={() => setForm({ member: null })}>
+              Add member
+            </Button>
+          </div>
+        }
+      >
+        {!rows && !error && <div className="list-card-state"><CircularProgress /></div>}
+        {rows && rows.length === 0 && <div className="list-card-state">No members found.</div>}
 
         {rows && rows.length > 0 && (
           <Table>
@@ -132,11 +142,11 @@ export default function Members() {
                 return (
                   <TableRow key={m.id}>
                     <TableCell>
-                      <div className="staff-members-who">
+                      <div className="list-card-who">
                         <Avatar>{initials(m.fullName)}</Avatar>
                         <div>
                           <strong>{m.fullName}</strong>
-                          <span className="staff-members-muted">{m.email}</span>
+                          <span className="list-card-muted">{m.email}</span>
                         </div>
                       </div>
                     </TableCell>
@@ -145,8 +155,8 @@ export default function Members() {
                       <Chip size="small" label={status.label} color={status.color} />
                     </TableCell>
                     <TableCell>
-                      <div className="staff-members-actions">
-                        <Button variant="outlined" size="small" disabled>
+                      <div className="list-card-actions">
+                        <Button variant="outlined" size="small" onClick={() => setForm({ member: m })}>
                           Edit
                         </Button>
                         {m.isActive ? (
@@ -173,7 +183,30 @@ export default function Members() {
             </TableBody>
           </Table>
         )}
-      </Paper>
+      </ListCard>
+
+      {form && (
+        <MemberFormModal
+          member={form.member}
+          onClose={() => setForm(null)}
+          onSaved={(message) => {
+            setForm(null);
+            setToast({ message, severity: "success" });
+            reload();
+          }}
+        />
+      )}
+
+      {requestsOpen && (
+        <RegistrationRequestsModal
+          rows={pending}
+          onClose={() => setRequestsOpen(false)}
+          onDecided={(message, severity) => {
+            setToast({ message, severity });
+            reload();
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(target)}

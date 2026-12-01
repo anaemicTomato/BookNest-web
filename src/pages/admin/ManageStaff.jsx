@@ -1,43 +1,18 @@
 import { useEffect, useState } from "react";
 import {
-  Alert,
-  Avatar,
-  Button,
-  Chip,
-  CircularProgress,
-  InputAdornment,
-  MenuItem,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
+  Alert, Avatar, Button, Chip, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow,
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
 import PageHeader from "../../components/PageHeader";
+import ListCard from "../../components/ListCard";
+import SearchField from "../../components/SearchField";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import StaffFormModal from "../../components/StaffFormModal";
 import Toast from "../../components/Toast";
 import { useAuth } from "../../auth/AuthContext";
-import {
-  createStaff,
-  deleteStaff,
-  getStaff,
-  resetStaffPassword,
-  setStaffActive,
-  updateStaff,
-} from "../../api/admin";
-import "./ManageStaff.css";
-
-const EMPTY_FORM = { fullName: "", email: "", username: "", password: "", role: "staff" };
+import { deleteStaff, getStaff, setStaffActive } from "../../api/admin";
 
 const initials = (name) =>
-  name
-    .split(" ")
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("");
+  name.split(" ").slice(0, 2).map((word) => word[0]).join("");
 
 export default function ManageStaff() {
   const { user } = useAuth();
@@ -45,75 +20,34 @@ export default function ManageStaff() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [reloadKey, setReloadKey] = useState(0);   // change it to fetch the list again
+  const [filter, setFilter] = useState("all");     // all, active or removed
 
-  const [editing, setEditing] = useState(null);    // the row being edited, or null when adding
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
-
+  const [form, setForm] = useState(null);          // { row } while the Add/Edit window is open (null row = adding)
   const [target, setTarget] = useState(null);      // the row waiting for Remove confirmation
   const [deleting, setDeleting] = useState(null);  // the row waiting for Delete confirmation
-  const [filter, setFilter] = useState("all");     // all, active or removed
-  const [newPassword, setNewPassword] = useState("");
-  const [pwBusy, setPwBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
     let ignore = false;
-    getStaff(search.trim())
-      .then((data) => {
-        if (ignore) return;
-        setRows(data);
-        setError("");
-      })
-      .catch((err) => {
-        if (!ignore) setError(err.message);
-      });
+    const timer = setTimeout(() => {
+      getStaff(search.trim())
+        .then((data) => {
+          if (ignore) return;
+          setRows(data);
+          setError("");
+        })
+        .catch((err) => {
+          if (!ignore) setError(err.message);
+        });
+    }, 300);
     return () => {
       ignore = true;   // the page closed, or a newer request replaced this one
+      clearTimeout(timer);
     };
   }, [search, reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
-  const change = (field) => (event) => setForm({ ...form, [field]: event.target.value });
-
-  function startAdd() {
-    setEditing(null);
-    setNewPassword("");
-    setForm(EMPTY_FORM);
-    setFormError("");
-  }
-
-  function startEdit(row) {
-    setEditing(row);
-    setNewPassword("");
-    setForm({ ...EMPTY_FORM, fullName: row.fullName, email: row.email, username: row.username, role: row.role });
-    setFormError("");
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setSaving(true);
-    setFormError("");
-    try {
-      const res = editing
-        ? await updateStaff(editing.id, {
-            fullName: form.fullName,
-            email: form.email,
-            role: form.role,
-            isActive: editing.isActive,
-          })
-        : await createStaff(form);
-      setToast({ message: res.message, severity: "success" });
-      startAdd();
-      reload();
-    } catch (err) {
-      setFormError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function changeActive(row, isActive) {
     setBusy(true);
@@ -134,26 +68,12 @@ export default function ManageStaff() {
     try {
       const res = await deleteStaff(row.id);
       setToast({ message: res.message, severity: "success" });
-      if (editing?.id === row.id) startAdd();
     } catch (err) {
       setToast({ message: err.message, severity: "error" });
     } finally {
       setBusy(false);
       setDeleting(null);
       reload();
-    }
-  }
-
-  async function changePassword() {
-    setPwBusy(true);
-    try {
-      const res = await resetStaffPassword(editing.id, newPassword);
-      setToast({ message: res.message, severity: "success" });
-      setNewPassword("");
-    } catch (err) {
-      setToast({ message: err.message, severity: "error" });
-    } finally {
-      setPwBusy(false);
     }
   }
 
@@ -172,188 +92,118 @@ export default function ManageStaff() {
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      <div className="admin-staff-layout">
-        <Paper elevation={0} className="admin-staff-card admin-staff-list">
-          <div className="admin-staff-top">
-            <TextField
-              fullWidth
-              placeholder="Search staff"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon />
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-            <Button variant="contained" onClick={startAdd}>
-              Add account
-            </Button>
-          </div>
-
-          {rows && (
-            <div className="admin-staff-filters">
-              {[
-                ["all", "All"],
-                ["active", "Active"],
-                ["removed", "Removed"],
-              ].map(([key, label]) => (
-                <Chip
-                  key={key}
-                  label={`${label} (${counts[key]})`}
-                  color={filter === key ? "primary" : "default"}
-                  variant={filter === key ? "filled" : "outlined"}
-                  onClick={() => setFilter(key)}
-                />
-              ))}
+      <ListCard
+        toolbar={
+          <>
+            <div className="list-card-row">
+              <SearchField value={search} onChange={setSearch} placeholder="Search staff" />
+              <Button variant="contained" onClick={() => setForm({ row: null })}>
+                Add account
+              </Button>
             </div>
-          )}
-
-          {!rows && !error && (
-            <div className="admin-staff-empty">
-              <CircularProgress />
-            </div>
-          )}
-          {rows && shown.length === 0 && (
-            <div className="admin-staff-empty">No staff accounts found.</div>
-          )}
-          {rows && shown.length > 0 && (
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Staff</TableCell>
-                  <TableCell>Role</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {shown.map((row) => {
-                  const isMe = row.fullName === user.fullName;   // the API also blocks removing yourself
-                  return (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <div className="admin-staff-person">
-                          <Avatar className="admin-staff-avatar">{initials(row.fullName)}</Avatar>
-                          <div>
-                            <strong>{row.fullName}</strong>
-                            <span className="admin-staff-muted">{row.email}</span>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={row.role === "admin" ? "Admin" : "Staff"}
-                          color={row.role === "admin" ? "default" : "info"}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={row.isActive ? "Active" : "Removed"}
-                          color={row.isActive ? "success" : "default"}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <div className="admin-staff-actions">
-                          <Button size="small" variant="outlined" onClick={() => startEdit(row)}>
-                            Edit
-                          </Button>
-                          {row.isActive && !isMe && (
-                            <Button size="small" variant="outlined" color="error" onClick={() => setTarget(row)}>
-                              Remove
-                            </Button>
-                          )}
-                          {!row.isActive && (
-                            <Button size="small" variant="outlined" onClick={() => changeActive(row, true)} disabled={busy}>
-                              Restore
-                            </Button>
-                          )}
-                          {!row.isActive && row.role === "staff" && !isMe && (
-                            <Button size="small" variant="outlined" color="error" onClick={() => setDeleting(row)}>
-                              Delete
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </Paper>
-
-        <Paper elevation={0} className="admin-staff-card admin-staff-form">
-          <h2>{editing ? "Edit staff account" : "Add staff account"}</h2>
-          <form onSubmit={handleSubmit}>
-            {formError && <Alert severity="error">{formError}</Alert>}
-            <TextField label="Full name" value={form.fullName} onChange={change("fullName")} required fullWidth />
-            <TextField label="Email" type="email" value={form.email} onChange={change("email")} required fullWidth />
-            <TextField
-              label="Username"
-             
-              value={form.username}
-              onChange={change("username")}
-              disabled={Boolean(editing)}   // the API does not change usernames
-              required
-              fullWidth
-            />
-            {!editing && (
-              <TextField
-                label="Temporary password"
-                type="password"
-                value={form.password}
-                onChange={change("password")}
-                helperText="At least 8 characters."
-                required
-                fullWidth
-              />
+            {rows && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {[
+                  ["all", "All"],
+                  ["active", "Active"],
+                  ["removed", "Removed"],
+                ].map(([key, label]) => (
+                  <Chip
+                    key={key}
+                    label={`${label} (${counts[key]})`}
+                    clickable
+                    color={filter === key ? "primary" : "default"}
+                    variant={filter === key ? "filled" : "outlined"}
+                    onClick={() => setFilter(key)}
+                  />
+                ))}
+              </div>
             )}
-            <TextField select label="Role" value={form.role} onChange={change("role")} fullWidth>
-              <MenuItem value="staff">Staff</MenuItem>
-              <MenuItem value="admin">Admin</MenuItem>
-            </TextField>
-            <div className="admin-staff-buttons">
-              <Button type="submit" variant="contained" disabled={saving}>
-                {saving ? "Saving…" : editing ? "Save changes" : "Create account"}
-              </Button>
-              <Button variant="outlined" onClick={startAdd} disabled={saving}>
-                Cancel
-              </Button>
-            </div>
-          </form>
+          </>
+        }
+      >
+        {!rows && !error && <div className="list-card-state"><CircularProgress /></div>}
+        {rows && shown.length === 0 && <div className="list-card-state">No staff accounts found.</div>}
 
-          {editing && (
-            <div className="admin-staff-password">
-              <h3>Reset password</h3>
-              <p className="admin-staff-muted">
-                Type a new temporary password for {editing.fullName}, then share it with them.
-              </p>
-              <TextField
-                label="New password"
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                helperText="At least 8 characters."
-                fullWidth
-              />
-              <Button
-                variant="outlined"
-                onClick={changePassword}
-                disabled={pwBusy || newPassword.length < 8}
-              >
-                {pwBusy ? "Saving…" : "Set new password"}
-              </Button>
-            </div>
-          )}
-        </Paper>
-      </div>
+        {rows && shown.length > 0 && (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Staff</TableCell>
+                <TableCell>Role</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {shown.map((row) => {
+                const isMe = row.fullName === user.fullName;   // the API also blocks removing yourself
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <div className="list-card-who">
+                        <Avatar>{initials(row.fullName)}</Avatar>
+                        <div>
+                          <strong>{row.fullName}</strong>
+                          <span className="list-card-muted">{row.email}</span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size="small"
+                        label={row.role === "admin" ? "Admin" : "Staff"}
+                        color={row.role === "admin" ? "default" : "info"}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size="small"
+                        label={row.isActive ? "Active" : "Removed"}
+                        color={row.isActive ? "success" : "default"}
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <div className="list-card-actions">
+                        <Button size="small" variant="outlined" onClick={() => setForm({ row })}>
+                          Edit
+                        </Button>
+                        {row.isActive && !isMe && (
+                          <Button size="small" variant="outlined" color="error" onClick={() => setTarget(row)}>
+                            Remove
+                          </Button>
+                        )}
+                        {!row.isActive && (
+                          <Button size="small" variant="outlined" onClick={() => changeActive(row, true)} disabled={busy}>
+                            Restore
+                          </Button>
+                        )}
+                        {!row.isActive && row.role === "staff" && !isMe && (
+                          <Button size="small" variant="outlined" color="error" onClick={() => setDeleting(row)}>
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </ListCard>
+
+      {form && (
+        <StaffFormModal
+          row={form.row}
+          onClose={() => setForm(null)}
+          onSaved={(message) => {
+            setForm(null);
+            setToast({ message, severity: "success" });
+            reload();
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(target)}

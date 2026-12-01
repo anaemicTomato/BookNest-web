@@ -81,3 +81,20 @@
   margin-top: 8px;
   font-weight: 600;
 }
+
+/* a new arrival is a link to its page in the catalog */
+.dash-arrival {
+  display: block;
+  padding: 8px;
+  margin: -8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.dash-arrival:hover,
+.dash-arrival:focus-visible {
+  background: #eef9f5;
+  transform: translateY(-2px);
+}

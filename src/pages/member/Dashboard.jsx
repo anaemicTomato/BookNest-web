@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Paper, Chip, Alert, CircularProgress } from "@mui/material";
+import { Link } from "react-router-dom";
+import { Paper, Chip, Alert, CircularProgress, Tooltip } from "@mui/material";
 import PageHeader from "../../components/PageHeader";
 import BookCover from "../../components/BookCover";
 import { useAuth } from "../../auth/AuthContext";
@@ -83,11 +84,18 @@ export default function Dashboard() {
             <h2>New arrivals</h2>
             <div className="dash-arrivals">
               {data.newArrivals.map((book) => (
-                <div key={book.id}>
-                  <BookCover seed={book.id} height={110} />
-                  <div className="dash-arrival-title">{book.title}</div>
-                  <div className="dash-muted">{book.author}</div>
-                </div>
+                <Tooltip key={book.id} title="View in catalog" arrow>
+                  {/* state tells the book page to show "Back to dashboard" instead of "Back to catalog" */}
+                  <Link
+                    to={`/member/catalog/${book.id}`}
+                    state={{ from: "dashboard" }}
+                    className="dash-arrival"
+                  >
+                    <BookCover seed={book.id} height={110} />
+                    <div className="dash-arrival-title">{book.title}</div>
+                    <div className="dash-muted">{book.author}</div>
+                  </Link>
+                </Tooltip>
               ))}
             </div>
           </Paper>

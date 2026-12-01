@@ -36,3 +36,13 @@ export const getPopularReport = (from, to) => {
   const q = p.toString();
   return api(`/staff/reports/popular${q ? `?${q}` : ""}`);
 };
+
+export const getPendingRegistrations = () => api("/staff/registrations");
+export const approveRegistration = (id) =>
+  api(`/staff/registrations/${id}/approve`, { method: "POST" });
+export const rejectRegistration = (id) =>
+  api(`/staff/registrations/${id}/reject`, { method: "POST" });
+
+// Members: add and edit (staff and admin)
+export const createMember = (body) => api("/staff/members", { method: "POST", body });
+export const updateMember = (id, body) => api(`/staff/members/${id}`, { method: "PUT", body });

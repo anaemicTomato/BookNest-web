@@ -10,7 +10,16 @@ const theme = createTheme({
     button: { textTransform: "none", fontWeight: 700 },
   },
   components: {
-    MuiOutlinedInput: {
+        // Global body styling
+    MuiCssBaseline: {
+      styleOverrides: {
+        body: {
+          fontSize: "14px",
+        },
+      },
+    },
+    MuiOutlinedInput:
+     {
       styleOverrides: {
         root: {
           borderRadius: 12,

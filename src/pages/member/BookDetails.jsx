@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Chip, CircularProgress, Paper } from "@mui/material";
 import PageHeader from "../../components/PageHeader";
 import BookCover from "../../components/BookCover";
@@ -9,6 +9,11 @@ import "./BookDetails.css";
 
 export default function BookDetails() {
     const { bookId } = useParams();
+    // Opened from the dashboard's "New arrivals"? Then the back button goes back there.
+    const location = useLocation();
+    const backTo = location.state?.from === "dashboard"
+      ? { to: "/member", label: "Back to dashboard" }
+      : { to: "/member/catalog", label: "Back to catalog" };
     const [book, setBook] = useState(null);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -53,8 +58,8 @@ export default function BookDetails() {
         <PageHeader title="Book details" />
         <Alert severity="error">{error}</Alert>
         <div>
-          <Button component={Link} to="/member/catalog" variant="outlined">
-            Back to catalog
+          <Button component={Link} to={backTo.to} variant="outlined">
+            {backTo.label}
           </Button>
         </div>
       </>
@@ -138,8 +143,8 @@ export default function BookDetails() {
 
           <div className="bd-actions">
             {action}
-            <Button component={Link} to="/member/catalog" color="inherit">
-              Back to catalog
+            <Button component={Link} to={backTo.to} color="inherit">
+              {backTo.label}
             </Button>
           </div>
         </div>

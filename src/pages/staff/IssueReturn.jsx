@@ -1,85 +1,32 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Alert, Avatar, Button, Checkbox, Chip, FormControlLabel,
-  InputAdornment, Paper, Tab, Tabs, TextField,
+  Alert, Avatar, Button, Checkbox, Chip, CircularProgress, FormControlLabel, IconButton, Paper, Tab, Tabs,
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
+import CloseIcon from "@mui/icons-material/Close";
 import PageHeader from "../../components/PageHeader";
 import BookCover from "../../components/BookCover";
+import ListCard from "../../components/ListCard";
+import SearchField from "../../components/SearchField";
+import CategoryChips from "../../components/CategoryChips";
+import IssueBooksModal from "../../components/IssueBooksModal";
+import ReturnLoanModal from "../../components/ReturnLoanModal";
 import Toast from "../../components/Toast";
-import {
-  getStaffMembers, searchBooksToIssue, issueBook,
-  getOpenLoans, returnLoan, payFine,
-} from "../../api/staff";
+import { getCategories } from "../../api/books";
+import { getAllBooks, getStaffMembers, issueBook, payFine, returnLoan } from "../../api/staff";
+import { filterBooks } from "../../utils/books";
 import { peso } from "../../utils/loans";
 import "./IssueReturn.css";
 
-// Must match LoanSettings:LoanDays in appsettings.json on the API
+// These two must match LoanSettings in appsettings.json on the API
 const LOAN_DAYS = 14;
+const MAX_LOANS = 5;
 
 const fmt = (date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const initials = (name) =>
   name.split(" ").slice(0, 2).map((word) => word[0]).join("");
-
-// Waits 300 ms after typing stops, then calls fetcher(text). An empty box gives no results.
-function useSearch(term, fetcher, onToast) {
-  const [rows, setRows] = useState([]);
-
-  useEffect(() => {
-    let ignore = false;
-    const timer = setTimeout(() => {
-      const text = term.trim();
-      if (!text) {
-        setRows([]);
-        return;
-      }
-      fetcher(text)
-        .then((data) => {
-          if (!ignore) setRows(data.slice(0, 5));
-        })
-        .catch((err) => {
-          if (!ignore) onToast({ message: err.message, severity: "error" });
-        });
-    }, 300);
-    return () => {
-      ignore = true;
-      clearTimeout(timer);
-    };
-  }, [term, fetcher, onToast]);
-
-  return rows;
-}
-
-function SearchBox({ value, onChange, placeholder }) {
-  return (
-    <TextField
-      fullWidth
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      slotProps={{
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon />
-            </InputAdornment>
-          ),
-        },
-      }}
-    />
-  );
-}
-
-function PickRow({ onClick, disabled, children }) {
-  return (
-    <button type="button" className="staff-issue-row" onClick={onClick} disabled={disabled}>
-      {children}
-    </button>
-  );
-}
 
 function SummaryLine({ label, value, danger }) {
   return (
@@ -90,61 +37,109 @@ function SummaryLine({ label, value, danger }) {
   );
 }
 
-/* ───────────── Issue tab (screen 11) ───────────── */
+/* ───────────── Issue tab ───────────── */
 
-function IssuePanel({ onToast }) {
+function IssuePanel({ books, categories, onToast, onBooksChanged }) {
   const [today] = useState(() => new Date());
-  const [memberSearch, setMemberSearch] = useState("");
-  const [bookSearch, setBookSearch] = useState("");
-  const [member, setMember] = useState(null);
-  const [book, setBook] = useState(null);
+  const [search, setSearch] = useState("");
+  const [members, setMembers] = useState(null);
+  const [membersKey, setMembersKey] = useState(0);
+  const [error, setError] = useState("");
+  const [modalMember, setModalMember] = useState(null);   // member whose books are being picked
+  const [selection, setSelection] = useState(null);       // { member, books } shown in the Loan summary
   const [busy, setBusy] = useState(false);
 
-  const memberResults = useSearch(memberSearch, getStaffMembers, onToast);
-  const bookResults = useSearch(bookSearch, searchBooksToIssue, onToast);
+  useEffect(() => {
+    let ignore = false;
+    const timer = setTimeout(() => {
+      getStaffMembers(search.trim())
+        .then((data) => {
+          if (ignore) return;
+          setMembers(data);
+          setError("");
+        })
+        .catch((err) => {
+          if (!ignore) setError(err.message);
+        });
+    }, 300);
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [search, membersKey]);
 
   const due = new Date(today);
   due.setDate(due.getDate() + LOAN_DAYS);
 
-  function pickMember(m) {
-    setMember(m);
-    setMemberSearch("");
-  }
-
-  function pickBook(b) {
-    setBook(b);
-    setBookSearch("");
+  function removeBook(id) {
+    setSelection((s) => {
+      const left = s.books.filter((b) => b.id !== id);
+      return left.length ? { ...s, books: left } : null;
+    });
   }
 
   async function confirmIssue() {
+    const { member, books: chosen } = selection;
     setBusy(true);
-    try {
-      const res = await issueBook(member.id, book.id);
-      onToast({ message: res.message, severity: "success" });
-      setMember(null);
-      setBook(null);
-    } catch (err) {
-      onToast({ message: err.message, severity: "error" });
-    } finally {
-      setBusy(false);
+    const issued = [];
+    const failed = [];
+    for (const book of chosen) {
+      try {
+        await issueBook(member.id, book.id);
+        issued.push(book);
+      } catch (err) {
+        failed.push({ book, message: err.message });
+      }
+    }
+    setBusy(false);
+    setMembersKey((k) => k + 1);
+    onBooksChanged();
+
+    if (failed.length === 0) {
+      onToast({
+        message: `Issued ${issued.length} ${issued.length === 1 ? "book" : "books"} to ${member.fullName}.`,
+        severity: "success",
+      });
+      setSelection(null);
+    } else {
+      // keep the books that failed in the summary, so staff can fix the problem and try again
+      const first = failed[0];
+      onToast({
+        message: issued.length
+          ? `Issued ${issued.length} of ${chosen.length}. "${first.book.title}": ${first.message}`
+          : first.message,
+        severity: issued.length ? "warning" : "error",
+      });
+      setSelection({ member: { ...member, booksOut: member.booksOut + issued.length }, books: failed.map((f) => f.book) });
     }
   }
 
-  const canConfirm = member && book && book.availableCopies > 0 && !busy;
+  // plain null checks (not selection?.member.id) because the React Compiler in this project mis-handles that pattern
+  const selectedMemberId = selection ? selection.member.id : null;
+  const unpaid = selection ? selection.member.unpaidFines : 0;
+  const count = selection ? selection.books.length : 0;
 
   return (
     <div className="staff-issue-grid">
-      <div className="staff-issue-left">
-        <Paper elevation={0} className="staff-issue-card">
-          <h2>Member</h2>
-          <SearchBox
-            value={memberSearch}
-            onChange={setMemberSearch}
-            placeholder="Search by name, email or member ID"
-          />
-          {memberResults.map((m) => (
-            <PickRow key={m.id} disabled={!m.isActive} onClick={() => pickMember(m)}>
-              <Avatar>{initials(m.fullName)}</Avatar>
+      <ListCard
+        className="staff-issue-list"
+        toolbar={<SearchField value={search} onChange={setSearch} placeholder="Search by name, email or member ID" />}
+      >
+        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+        {!members && !error && <div className="list-card-state"><CircularProgress /></div>}
+        {members && members.length === 0 && <div className="list-card-state">No members found.</div>}
+        {members &&
+          members.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`staff-issue-row${selectedMemberId === m.id ? " is-picked" : ""}`}
+              disabled={!m.isActive}
+              onClick={() => setModalMember(m)}
+            >
+              <Avatar sx={{ width: 36, height: 36, bgcolor: "#4bc3a8", fontSize: 13, fontWeight: 700 }}>
+                {initials(m.fullName)}
+              </Avatar>
               <div className="staff-issue-grow">
                 <strong>{m.fullName}</strong>
                 <span className="staff-issue-muted">{m.email}</span>
@@ -154,97 +149,75 @@ function IssuePanel({ onToast }) {
               ) : (
                 <Chip size="small" label="Deactivated" />
               )}
-            </PickRow>
+            </button>
           ))}
-
-          {member && (
-            <>
-              <div className="staff-issue-selected">
-                <Avatar>{initials(member.fullName)}</Avatar>
-                <div className="staff-issue-grow">
-                  <strong>{member.fullName}</strong>
-                  <span className="staff-issue-muted">{member.email}</span>
-                </div>
-                <Chip size="small" label={`${member.booksOut} books out`} color="info" />
-              </div>
-              {member.unpaidFines > 0 && (
-                <Alert severity="warning">
-                  Unpaid fine of {peso(member.unpaidFines)}. Ask the member to pay it at the desk.
-                </Alert>
-              )}
-            </>
-          )}
-        </Paper>
-
-        <Paper elevation={0} className="staff-issue-card">
-          <h2>Book</h2>
-          <SearchBox
-            value={bookSearch}
-            onChange={setBookSearch}
-            placeholder="Scan or search by title or ISBN"
-          />
-          {bookResults.map((b) => (
-            <PickRow key={b.id} onClick={() => pickBook(b)}>
-              <BookCover seed={b.id} width={36} height={48} />
-              <div className="staff-issue-grow">
-                <strong>{b.title}</strong>
-                <span className="staff-issue-muted">{b.author}</span>
-              </div>
-              <Chip
-                size="small"
-                label={b.availableCopies > 0 ? `${b.availableCopies} copies available` : "None available"}
-                color={b.availableCopies > 0 ? "success" : "warning"}
-              />
-            </PickRow>
-          ))}
-
-          {book && (
-            <div className="staff-issue-selected">
-              <BookCover seed={book.id} width={36} height={48} />
-              <div className="staff-issue-grow">
-                <strong>{book.title}</strong>
-                <span className="staff-issue-muted">{book.author}</span>
-              </div>
-              <Chip
-                size="small"
-                label={book.availableCopies > 0 ? `${book.availableCopies} copies available` : "None available"}
-                color={book.availableCopies > 0 ? "success" : "warning"}
-              />
-            </div>
-          )}
-        </Paper>
-      </div>
+      </ListCard>
 
       <Paper elevation={0} className="staff-issue-card staff-issue-summary">
         <h2>Loan summary</h2>
-        <SummaryLine label="Member" value={member ? member.fullName : "—"} />
-        <SummaryLine label="Book" value={book ? book.title : "—"} />
+        <SummaryLine label="Member" value={selection ? selection.member.fullName : "—"} />
+        {selection ? (
+          <ul className="staff-issue-books" aria-label="Books to issue">
+            {selection.books.map((b) => (
+              <li key={b.id}>
+                <span>
+                  <strong>{b.title}</strong>
+                  <span className="staff-issue-muted">{b.author}</span>
+                </span>
+                <IconButton size="small" aria-label={`Remove ${b.title}`} onClick={() => removeBook(b.id)} disabled={busy}>
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <SummaryLine label="Books" value="—" />
+        )}
         <SummaryLine label="Issue date" value={fmt(today)} />
         <SummaryLine label="Due date" value={fmt(due)} />
-        <Button variant="contained" size="large" disabled={!canConfirm} onClick={confirmIssue}>
-          {busy ? "Please wait…" : "Confirm issue"}
+        {unpaid > 0 && (
+          <Alert severity="warning">
+            Unpaid fine of {peso(unpaid)}. Ask the member to pay it at the desk.
+          </Alert>
+        )}
+        {!selection && <p className="staff-issue-hint">Click a member in the list, then tick the books they want to borrow.</p>}
+        <Button variant="contained" size="large" disabled={count === 0 || busy} onClick={confirmIssue}>
+          {busy ? "Please wait…" : `Confirm issue${count > 1 ? ` (${count} books)` : ""}`}
         </Button>
       </Paper>
+
+      {modalMember && (
+        <IssueBooksModal
+          // a different key starts a fresh checklist for each member
+          key={modalMember.id}
+          member={modalMember}
+          books={books ?? []}
+          categories={categories}
+          maxLoans={MAX_LOANS}
+          initialIds={selection && selectedMemberId === modalMember.id ? selection.books.map((b) => b.id) : []}
+          onCancel={() => setModalMember(null)}
+          onConfirm={(chosen) => {
+            setSelection({ member: modalMember, books: chosen });
+            setModalMember(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/* ───────────── Return tab (screen 12) ───────────── */
+/* ───────────── Return tab ───────────── */
 
-function ReturnPanel({ onToast }) {
+function ReturnPanel({ books, categories, onToast, onBooksChanged }) {
   const [today] = useState(() => new Date());
   const [search, setSearch] = useState("");
-  const [loan, setLoan] = useState(null);
+  const [categoryId, setCategoryId] = useState(null);
+  const [modalBook, setModalBook] = useState(null);   // the book whose borrowers are being shown
+  const [loan, setLoan] = useState(null);             // the loan picked for the Return summary
   const [paid, setPaid] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const results = useSearch(search, getOpenLoans, onToast);
-
-  function pickLoan(l) {
-    setLoan(l);
-    setPaid(false);
-    setSearch("");
-  }
+  const visible = books ? filterBooks(books, search, categoryId) : null;
 
   async function confirmReturn() {
     setBusy(true);
@@ -267,6 +240,7 @@ function ReturnPanel({ onToast }) {
         onToast({ message: "Book returned.", severity: "success" });
       }
       setLoan(null);
+      onBooksChanged();
     } catch (err) {
       onToast({ message: err.message, severity: "error" });
     } finally {
@@ -274,52 +248,53 @@ function ReturnPanel({ onToast }) {
     }
   }
 
-  const late = loan && loan.daysLate > 0;
+  const late = loan ? loan.daysLate > 0 : false;
+  const pickedBookId = loan ? loan.id : null;
 
   return (
     <div className="staff-issue-grid">
-      <Paper elevation={0} className="staff-issue-card staff-issue-left">
-        <h2>Book being returned</h2>
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Scan or search by title, ISBN or member"
-        />
-        {results.map((l) => (
-          <PickRow key={l.loanId} onClick={() => pickLoan(l)}>
-            <BookCover seed={l.id} width={36} height={48} />
-            <div className="staff-issue-grow">
-              <strong>{l.title}</strong>
-              <span className="staff-issue-muted">
-                {l.author} · {l.member}
-              </span>
-            </div>
-          </PickRow>
-        ))}
-
-        {loan && (
+      <ListCard
+        className="staff-issue-list"
+        toolbar={
           <>
-            <div className="staff-issue-selected">
-              <BookCover seed={loan.id} width={36} height={48} />
-              <div className="staff-issue-grow">
-                <strong>{loan.title}</strong>
-                <span className="staff-issue-muted">{loan.author}</span>
-              </div>
-              <Chip
-                size="small"
-                label={late ? `Returned ${loan.daysLate} ${loan.daysLate === 1 ? "day" : "days"} late` : "On time"}
-                color={late ? "error" : "success"}
-              />
-            </div>
-            <SummaryLine label="Borrowed by" value={loan.member} />
-            <SummaryLine label="Borrowed on" value={loan.borrowedAt} />
-            <SummaryLine label="Due on" value={loan.dueDate} />
+            <SearchField value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
+            <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
           </>
-        )}
-      </Paper>
+        }
+      >
+        {!books && <div className="list-card-state"><CircularProgress /></div>}
+        {visible && visible.length === 0 && <div className="list-card-state">No books found.</div>}
+        {visible &&
+          visible.map((b) => {
+            const out = b.totalCopies - b.availableCopies;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                className={`staff-issue-row${pickedBookId === b.id ? " is-picked" : ""}`}
+                onClick={() => setModalBook(b)}
+              >
+                <BookCover seed={b.id} width={36} height={48} />
+                <div className="staff-issue-grow">
+                  <strong>{b.title}</strong>
+                  <span className="staff-issue-muted">{b.author} · {b.category}</span>
+                </div>
+                <Chip
+                  size="small"
+                  color={out > 0 ? "warning" : "default"}
+                  label={out > 0 ? `${out} on loan` : "None on loan"}
+                />
+              </button>
+            );
+          })}
+      </ListCard>
 
       <Paper elevation={0} className="staff-issue-card staff-issue-summary">
         <h2>Return summary</h2>
+        <SummaryLine label="Book" value={loan ? loan.title : "—"} />
+        <SummaryLine label="Borrowed by" value={loan ? loan.member : "—"} />
+        <SummaryLine label="Borrowed on" value={loan ? loan.borrowedAt : "—"} />
+        <SummaryLine label="Due on" value={loan ? loan.dueDate : "—"} />
         <SummaryLine label="Returned on" value={fmt(today)} />
         <SummaryLine label="Days late" value={loan ? loan.daysLate : "—"} />
         <SummaryLine
@@ -332,10 +307,24 @@ function ReturnPanel({ onToast }) {
           label="Fine paid at the desk"
           disabled={!late}
         />
+        {!loan && <p className="staff-issue-hint">Click a book in the list, then pick the member who is returning it.</p>}
         <Button variant="contained" size="large" disabled={!loan || busy} onClick={confirmReturn}>
           {busy ? "Please wait…" : "Confirm return"}
         </Button>
       </Paper>
+
+      {modalBook && (
+        <ReturnLoanModal
+          key={modalBook.id}
+          book={modalBook}
+          onCancel={() => setModalBook(null)}
+          onConfirm={(picked) => {
+            setLoan(picked);
+            setPaid(false);
+            setModalBook(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -345,11 +334,55 @@ function ReturnPanel({ onToast }) {
 export default function IssueReturn() {
   const [params, setParams] = useSearchParams();
   const [toast, setToast] = useState(null);
+  const [books, setBooks] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [booksKey, setBooksKey] = useState(0);
+  const [error, setError] = useState("");
   const tab = params.get("tab") === "return" ? 1 : 0;
+
+  // The book list and the categories are loaded once here and shared by both tabs
+  useEffect(() => {
+    let ignore = false;
+    getCategories()
+      .then((data) => {
+        if (!ignore) setCategories(data);
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    getAllBooks()
+      .then((data) => {
+        if (ignore) return;
+        setBooks(data.filter((b) => !b.isArchived));
+        setError("");
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [booksKey]);
+
+  const panelProps = {
+    books,
+    categories,
+    onToast: setToast,
+    onBooksChanged: () => setBooksKey((k) => k + 1),
+  };
 
   return (
     <>
-      <PageHeader title="Issue / Return" subtitle="Lend a book to a member or take one back." />
+      <PageHeader title="Issue / Return" subtitle="Lend books to a member or take one back." />
+
+      {error && <Alert severity="error">{error}</Alert>}
 
       <Tabs
         value={tab}
@@ -360,7 +393,7 @@ export default function IssueReturn() {
         <Tab label="Return" />
       </Tabs>
 
-      {tab === 0 ? <IssuePanel onToast={setToast} /> : <ReturnPanel onToast={setToast} />}
+      {tab === 0 ? <IssuePanel {...panelProps} /> : <ReturnPanel {...panelProps} />}
 
       <Toast toast={toast} onClose={() => setToast(null)} />
     </>

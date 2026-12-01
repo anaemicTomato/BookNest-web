@@ -3,28 +3,15 @@ import { Navigate } from "react-router-dom";
 import { TextField, Button, Alert } from "@mui/material";
 import { useAuth, HOME } from "../auth/AuthContext";
 import "./Login.css";
+import bookIllustration from "../assets/booknest-illustration.png";
 
 function BooksIllustration() {
   return (
-    <svg className="books" viewBox="0 0 260 250" role="img" aria-label="Three books">
-      <rect x="0" y="10" width="78" height="232" rx="14" fill="#03A9E0" />
-      <rect x="0" y="36" width="78" height="24" fill="#1190FF" />
-      <rect x="0" y="190" width="78" height="24" fill="#1190FF" />
-      <rect x="34" y="82" width="10" height="84" rx="5" fill="#15E8C4" />
-
-      <rect x="80" y="66" width="70" height="176" rx="12" fill="#15E8C4" />
-      <circle cx="115" cy="117" r="19" fill="#FFF97A" />
-      <rect x="94" y="147" width="42" height="10" rx="5" fill="#fff" />
-      <rect x="94" y="166" width="42" height="10" rx="5" fill="#fff" />
-
-      <g transform="rotate(-15 190 130)">
-        <rect x="155" y="25" width="70" height="210" rx="12" fill="#4DB6AC" />
-        <rect x="155" y="62" width="70" height="26" fill="#1190FF" />
-        <rect x="155" y="100" width="70" height="26" fill="#1190FF" />
-        <rect x="175" y="150" width="30" height="9" rx="4.5" fill="#fff" />
-        <circle cx="190" cy="195" r="11" fill="#fff" />
-      </g>
-    </svg>
+    <img
+      className="books"
+      src={bookIllustration}
+      alt="BookNest book illustration"
+    />
   );
 }
 

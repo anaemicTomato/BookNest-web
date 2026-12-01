@@ -1,0 +1,43 @@
+/* Register page: it reuses the .login-* classes from Login.css, these are only the differences */
+.register-card {
+  padding-top: 48px;
+}
+
+.register-subtitle {
+  margin: 0 0 28px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.register-form .MuiInputLabel-root {
+  font-size: 14px;
+}
+
+.register-form .MuiInputBase-input {
+  font-size: 14px;
+}
+
+.register-form .MuiInputBase-input::placeholder {
+  font-size: 14px;
+  opacity: 1;
+}
+
+.register-form .login-btn {
+  margin-top: 12px;
+}
+
+.register-done {
+  margin: auto 0;
+  max-width: 330px;
+}
+
+.register-done p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.register-done .register-back {
+  margin-top: 16px;
+  height: 48px;
+}
