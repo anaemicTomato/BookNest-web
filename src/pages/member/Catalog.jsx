@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { Alert, Chip, CircularProgress, TextField } from "@mui/material";
+import { BookOpen, LibraryBig } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
 import BookCard from "../../components/BookCard";
+import CategoryChips from "../../components/CategoryChips";
+import { EmptyState, ErrorBanner, SearchInput, Spinner, cardClass } from "../../components/kit";
 import { getBooks, getCategories } from "../../api/books";
-import "./Catalog.css";
 
 export default function Catalog() {
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");        // the search text, after a short pause
+  const [query, setQuery] = useState(""); // the search text, after a short pause
   const [categoryId, setCategoryId] = useState(null);
   const [books, setBooks] = useState(null);
   const [error, setError] = useState("");
@@ -38,62 +39,45 @@ export default function Catalog() {
         if (!ignore) setError(err.message);
       });
     return () => {
-      ignore = true;   // a newer search replaced this one
+      ignore = true; // a newer search replaced this one
     };
   }, [query, categoryId]);
 
   return (
-    <>
-      <PageHeader title="Catalog" subtitle="Search the library and open a book to borrow or reserve it." />
+    <div className="space-y-5">
+      <PageHeader
+        icon={LibraryBig}
+        eyebrow="Library"
+        title="Catalog"
+        subtitle="Search the library and open a book to borrow or reserve it."
+      />
 
-      <div className="catalog-toolbar">
-        <TextField
-          className="catalog-search"
-          placeholder="Search by title or author"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          fullWidth
-        />
-        <div className="catalog-chips">
-          <Chip
-            label="All"
-            clickable
-            color={categoryId === null ? "primary" : "default"}
-            variant={categoryId === null ? "filled" : "outlined"}
-            onClick={() => setCategoryId(null)}
-          />
-          {categories.map((c) => (
-            <Chip
-              key={c.id}
-              label={c.name}
-              clickable
-              color={categoryId === c.id ? "primary" : "default"}
-              variant={categoryId === c.id ? "filled" : "outlined"}
-              onClick={() => setCategoryId(c.id)}
-            />
-          ))}
-        </div>
+      <div className={`${cardClass} space-y-4 p-5`}>
+        <SearchInput value={search} onChange={setSearch} placeholder="Search by title or author" />
+        <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
       </div>
 
-      {error && <Alert severity="error">{error}</Alert>}
-
-      {!books && !error && (
-        <div className="catalog-state">
-          <CircularProgress />
-        </div>
-      )}
+      {error && <ErrorBanner title="Unable to load the catalog" message={error} />}
+      {!books && !error && <Spinner label="Loading books..." />}
 
       {books && books.length === 0 && (
-        <div className="catalog-state">No books match your search.</div>
+        <div className={cardClass}>
+          <EmptyState icon={BookOpen} title="No books match your search" text="Try a different title, author or category." />
+        </div>
       )}
 
       {books && books.length > 0 && (
-        <div className="catalog-grid">
-          {books.map((book) => (
-            <BookCard key={book.id} book={book} />
-          ))}
-        </div>
+        <>
+          <p className="text-xs font-semibold text-[#91A39A]">
+            {books.length} {books.length === 1 ? "book" : "books"}
+          </p>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 min-[1400px]:grid-cols-5 min-[1700px]:grid-cols-6">
+            {books.map((book) => (
+              <BookCard key={book.id} book={book} />
+            ))}
+          </div>
+        </>
       )}
-    </>
+    </div>
   );
 }

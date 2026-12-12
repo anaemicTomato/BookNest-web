@@ -1,22 +1,5 @@
-import { InputAdornment, TextField } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
+import { SearchInput } from "./kit";
 
 export default function SearchField({ value, onChange, placeholder }) {
-  return (
-    <TextField
-      fullWidth
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      slotProps={{
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon fontSize="small" />
-            </InputAdornment>
-          ),
-        },
-      }}
-    />
-  );
+  return <SearchInput value={value} onChange={onChange} placeholder={placeholder} />;
 }

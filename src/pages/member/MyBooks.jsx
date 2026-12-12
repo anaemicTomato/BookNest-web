@@ -1,47 +1,38 @@
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Button,
-  Chip,
-  CircularProgress,
-  Paper,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Tabs,
-} from "@mui/material";
+import { BookMarked, BookOpen, Undo2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import PageHeader from "../../components/PageHeader";
+import ListCard from "../../components/ListCard";
 import BookCover from "../../components/BookCover";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import Toast from "../../components/Toast";
+import { EmptyState, ErrorBanner, FilterTabs, Pill, Spinner, primaryBtn, thClass } from "../../components/kit";
 import { getCurrentLoans, getHistory, returnLoan } from "../../api/member";
 import { dueStatus, peso } from "../../utils/loans";
-import "./MyBooks.css";
 
 function BookCell({ book }) {
   return (
-    <div className="mb-book">
+    <div className="flex items-center gap-3">
       <BookCover seed={book.id} width={36} height={48} />
-      <div>
-        <strong>{book.title}</strong>
-        <span className="mb-muted">{book.author}</span>
+      <div className="min-w-0">
+        <p className="max-w-[300px] truncate font-semibold text-[#405B50]">{book.title}</p>
+        <p className="truncate text-xs text-[#91A39A]">{book.author}</p>
       </div>
     </div>
   );
 }
 
+const cell = "whitespace-nowrap px-6 py-4 text-[#71847A]";
+
 export default function MyBooks() {
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState("current");
   const [loans, setLoans] = useState(null);
   const [history, setHistory] = useState([]);
   const [error, setError] = useState("");
-  const [target, setTarget] = useState(null);   // the loan waiting for return confirmation
+  const [target, setTarget] = useState(null); // the loan waiting for return confirmation
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);   // change it to fetch the lists again
+  const [reloadKey, setReloadKey] = useState(0); // change it to fetch the lists again
 
   useEffect(() => {
     let ignore = false;
@@ -56,7 +47,7 @@ export default function MyBooks() {
         if (!ignore) setError(err.message);
       });
     return () => {
-      ignore = true;   // the page closed or a newer request replaced this one
+      ignore = true; // the page closed or a newer request replaced this one
     };
   }, [reloadKey]);
 
@@ -85,96 +76,88 @@ export default function MyBooks() {
   }
 
   return (
-    <>
-      <PageHeader title="My Books" subtitle="Your current checkouts and reading history." />
+    <div className="space-y-5">
+      <PageHeader icon={BookMarked} eyebrow="My account" title="My books" subtitle="Your current checkouts and reading history." />
 
-      {error && <Alert severity="error">{error}</Alert>}
-      {!loans && !error && (
-        <div className="mb-empty">
-          <CircularProgress />
-        </div>
-      )}
+      {error && <ErrorBanner title="Unable to load your books" message={error} />}
+      {!loans && !error && <Spinner label="Loading your books..." />}
 
       {loans && (
-        <Paper elevation={0} className="mb-card">
-          <Tabs value={tab} onChange={(_, value) => setTab(value)} className="mb-tabs">
-            <Tab label={`Current checkouts (${loans.length})`} />
-            <Tab label={`Reading history (${history.length})`} />
-          </Tabs>
-
-          {tab === 0 &&
+        <ListCard
+          toolbar={
+            <FilterTabs
+              value={tab}
+              onChange={setTab}
+              options={[
+                { key: "current", label: "Current checkouts", count: loans.length },
+                { key: "history", label: "Reading history", count: history.length },
+              ]}
+            />
+          }
+        >
+          {tab === "current" &&
             (loans.length === 0 ? (
-              <div className="mb-empty">You have no borrowed books right now.</div>
+              <EmptyState icon={BookOpen} title="No borrowed books" text="You have no borrowed books right now." />
             ) : (
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Book</TableCell>
-                    <TableCell>Borrowed</TableCell>
-                    <TableCell>Due</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell />
-                  </TableRow>
-                </TableHead>
-                <TableBody>
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    <th className={thClass}>Book</th>
+                    <th className={thClass}>Borrowed</th>
+                    <th className={thClass}>Due</th>
+                    <th className={thClass}>Status</th>
+                    <th className={thClass} />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF3F0]">
                   {loans.map((loan) => {
                     const status = dueStatus(loan.daysLeft);
                     return (
-                      <TableRow key={loan.loanId}>
-                        <TableCell>
-                          <BookCell book={loan} />
-                        </TableCell>
-                        <TableCell>{loan.borrowedAt}</TableCell>
-                        <TableCell>{loan.dueDate}</TableCell>
-                        <TableCell>
-                          <Chip size="small" label={status.label} color={status.color} />
-                        </TableCell>
-                        <TableCell align="right">
-                          <Button variant="contained" size="small" onClick={() => setTarget(loan)}>
-                            Return
+                      <tr key={loan.loanId} className="transition-colors hover:bg-[#FAFCFB]">
+                        <td className="px-6 py-4"><BookCell book={loan} /></td>
+                        <td className={cell}>{loan.borrowedAt}</td>
+                        <td className={cell}>{loan.dueDate}</td>
+                        <td className="whitespace-nowrap px-6 py-4"><Pill tone={status.color}>{status.label}</Pill></td>
+                        <td className="px-6 py-4 text-right">
+                          <Button size="sm" onClick={() => setTarget(loan)} className={`gap-1.5 text-xs ${primaryBtn}`}>
+                            <Undo2 className="h-3.5 w-3.5" />Return
                           </Button>
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     );
                   })}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             ))}
 
-          {tab === 1 &&
+          {tab === "history" &&
             (history.length === 0 ? (
-              <div className="mb-empty">Books you return will show up here.</div>
+              <EmptyState icon={BookMarked} title="No history yet" text="Books you return will show up here." />
             ) : (
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Book</TableCell>
-                    <TableCell>Borrowed</TableCell>
-                    <TableCell>Returned</TableCell>
-                    <TableCell>Result</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    <th className={thClass}>Book</th>
+                    <th className={thClass}>Borrowed</th>
+                    <th className={thClass}>Returned</th>
+                    <th className={thClass}>Result</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF3F0]">
                   {history.map((h) => (
-                    <TableRow key={h.loanId}>
-                      <TableCell>
-                        <BookCell book={h} />
-                      </TableCell>
-                      <TableCell>{h.borrowedAt}</TableCell>
-                      <TableCell>{h.returnedAt}</TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={h.wasLate ? "Returned late" : "Returned"}
-                          color={h.wasLate ? "warning" : "success"}
-                        />
-                      </TableCell>
-                    </TableRow>
+                    <tr key={h.loanId} className="transition-colors hover:bg-[#FAFCFB]">
+                      <td className="px-6 py-4"><BookCell book={h} /></td>
+                      <td className={cell}>{h.borrowedAt}</td>
+                      <td className={cell}>{h.returnedAt}</td>
+                      <td className="whitespace-nowrap px-6 py-4">
+                        <Pill tone={h.wasLate ? "warning" : "success"}>{h.wasLate ? "Returned late" : "Returned"}</Pill>
+                      </td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             ))}
-        </Paper>
+        </ListCard>
       )}
 
       <ConfirmDialog
@@ -188,6 +171,6 @@ export default function MyBooks() {
       />
 
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </>
+    </div>
   );
 }

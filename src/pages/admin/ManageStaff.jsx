@@ -1,30 +1,29 @@
 import { useEffect, useState } from "react";
-import {
-  Alert, Avatar, Button, Chip, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow,
-} from "@mui/material";
+import { Pencil, Plus, RotateCcw, Trash2, UserRoundCog, UserRoundX } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import PageHeader from "../../components/PageHeader";
 import ListCard from "../../components/ListCard";
-import SearchField from "../../components/SearchField";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import StaffFormModal from "../../components/StaffFormModal";
 import Toast from "../../components/Toast";
+import {
+  EmptyState, ErrorBanner, FilterTabs, Initials, Pill, SearchInput, Spinner,
+  dangerOutlineBtn, outlineBtn, primaryBtn, thClass,
+} from "../../components/kit";
 import { useAuth } from "../../auth/AuthContext";
 import { deleteStaff, getStaff, setStaffActive } from "../../api/admin";
-
-const initials = (name) =>
-  name.split(" ").slice(0, 2).map((word) => word[0]).join("");
 
 export default function ManageStaff() {
   const { user } = useAuth();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);   // change it to fetch the list again
-  const [filter, setFilter] = useState("all");     // all, active or removed
+  const [reloadKey, setReloadKey] = useState(0);
+  const [filter, setFilter] = useState("all"); // all, active or removed
 
-  const [form, setForm] = useState(null);          // { row } while the Add/Edit window is open (null row = adding)
-  const [target, setTarget] = useState(null);      // the row waiting for Remove confirmation
-  const [deleting, setDeleting] = useState(null);  // the row waiting for Delete confirmation
+  const [form, setForm] = useState(null); // { row } while Add/Edit is open (null row = adding)
+  const [target, setTarget] = useState(null); // row waiting for Remove confirmation
+  const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -37,12 +36,10 @@ export default function ManageStaff() {
           setRows(data);
           setError("");
         })
-        .catch((err) => {
-          if (!ignore) setError(err.message);
-        });
+        .catch((err) => { if (!ignore) setError(err.message); });
     }, 300);
     return () => {
-      ignore = true;   // the page closed, or a newer request replaced this one
+      ignore = true;
       clearTimeout(timer);
     };
   }, [search, reloadKey]);
@@ -87,109 +84,92 @@ export default function ManageStaff() {
   );
 
   return (
-    <>
-      <PageHeader title="Manage Staff" subtitle="Add, edit, remove and delete staff accounts." />
+    <div className="space-y-5">
+      <PageHeader icon={UserRoundCog} eyebrow="Administration" title="Staff management" subtitle="Add, edit, remove and delete staff accounts.">
+        <Button onClick={() => setForm({ row: null })} className={`h-10 gap-2 px-4 text-sm ${primaryBtn}`}>
+          <Plus className="h-4 w-4" />Add account
+        </Button>
+      </PageHeader>
 
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <ErrorBanner title="Unable to load staff" message={error} />}
 
       <ListCard
         toolbar={
-          <>
-            <div className="list-card-row">
-              <SearchField value={search} onChange={setSearch} placeholder="Search staff" />
-              <Button variant="contained" onClick={() => setForm({ row: null })}>
-                Add account
-              </Button>
-            </div>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <SearchInput value={search} onChange={setSearch} placeholder="Search staff by name or email" />
             {rows && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {[
-                  ["all", "All"],
-                  ["active", "Active"],
-                  ["removed", "Removed"],
-                ].map(([key, label]) => (
-                  <Chip
-                    key={key}
-                    label={`${label} (${counts[key]})`}
-                    clickable
-                    color={filter === key ? "primary" : "default"}
-                    variant={filter === key ? "filled" : "outlined"}
-                    onClick={() => setFilter(key)}
-                  />
-                ))}
-              </div>
+              <FilterTabs
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { key: "all", label: "All", count: counts.all },
+                  { key: "active", label: "Active", count: counts.active },
+                  { key: "removed", label: "Removed", count: counts.removed },
+                ]}
+              />
             )}
-          </>
+          </div>
         }
       >
-        {!rows && !error && <div className="list-card-state"><CircularProgress /></div>}
-        {rows && shown.length === 0 && <div className="list-card-state">No staff accounts found.</div>}
+        {!rows && !error && <Spinner label="Loading staff accounts..." />}
+        {rows && shown.length === 0 && <EmptyState icon={UserRoundCog} title="No staff accounts found" text="Try a different search or filter." />}
 
         {rows && shown.length > 0 && (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Staff</TableCell>
-                <TableCell>Role</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                <th className={thClass}>Staff</th>
+                <th className={thClass}>Role</th>
+                <th className={thClass}>Status</th>
+                <th className={`${thClass} text-right`}>Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF3F0]">
               {shown.map((row) => {
-                const isMe = row.fullName === user.fullName;   // the API also blocks removing yourself
+                const isMe = row.fullName === user.fullName; // the API also blocks removing yourself
                 return (
-                  <TableRow key={row.id}>
-                    <TableCell>
-                      <div className="list-card-who">
-                        <Avatar>{initials(row.fullName)}</Avatar>
-                        <div>
-                          <strong>{row.fullName}</strong>
-                          <span className="list-card-muted">{row.email}</span>
+                  <tr key={row.id} className="transition-colors hover:bg-[#FAFCFB]">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <Initials name={row.fullName} />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[#405B50]">
+                            {row.fullName}
+                            {isMe && <span className="ml-2 text-[11px] font-medium text-[#91A39A]">(you)</span>}
+                          </p>
+                          <p className="truncate text-xs text-[#91A39A]">{row.email}</p>
                         </div>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        label={row.role === "admin" ? "Admin" : "Staff"}
-                        color={row.role === "admin" ? "default" : "info"}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        label={row.isActive ? "Active" : "Removed"}
-                        color={row.isActive ? "success" : "default"}
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <div className="list-card-actions">
-                        <Button size="small" variant="outlined" onClick={() => setForm({ row })}>
-                          Edit
+                    </td>
+                    <td className="px-6 py-4"><Pill tone={row.role === "admin" ? "violet" : "info"}>{row.role === "admin" ? "Admin" : "Staff"}</Pill></td>
+                    <td className="px-6 py-4"><Pill tone={row.isActive ? "success" : "neutral"}>{row.isActive ? "Active" : "Removed"}</Pill></td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button variant="outline" size="sm" className={`gap-1.5 ${outlineBtn}`} onClick={() => setForm({ row })}>
+                          <Pencil className="h-3.5 w-3.5" />Edit
                         </Button>
                         {row.isActive && !isMe && (
-                          <Button size="small" variant="outlined" color="error" onClick={() => setTarget(row)}>
-                            Remove
+                          <Button variant="outline" size="sm" className={`gap-1.5 ${dangerOutlineBtn}`} onClick={() => setTarget(row)}>
+                            <UserRoundX className="h-3.5 w-3.5" />Remove
                           </Button>
                         )}
                         {!row.isActive && (
-                          <Button size="small" variant="outlined" onClick={() => changeActive(row, true)} disabled={busy}>
-                            Restore
+                          <Button variant="outline" size="sm" disabled={busy} className={`gap-1.5 ${outlineBtn}`} onClick={() => changeActive(row, true)}>
+                            <RotateCcw className="h-3.5 w-3.5" />Restore
                           </Button>
                         )}
                         {!row.isActive && row.role === "staff" && !isMe && (
-                          <Button size="small" variant="outlined" color="error" onClick={() => setDeleting(row)}>
-                            Delete
+                          <Button variant="outline" size="sm" className={`gap-1.5 ${dangerOutlineBtn}`} onClick={() => setDeleting(row)}>
+                            <Trash2 className="h-3.5 w-3.5" />Delete
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                  </tr>
                 );
               })}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         )}
       </ListCard>
 
@@ -225,6 +205,6 @@ export default function ManageStaff() {
         onCancel={() => setDeleting(null)}
       />
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </>
+    </div>
   );
 }

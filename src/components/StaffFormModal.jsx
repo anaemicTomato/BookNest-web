@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Alert, Button, MenuItem, TextField } from "@mui/material";
-import AppModal from "./AppModal";
+import { AtSign, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck, UserRound, UserRoundCog } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import AppModal, { useModalClose } from "./AppModal";
+import { ErrorBanner, Field, IconInput, IconSelect, outlineBtn, primaryBtn } from "./kit";
 import { createStaff, resetStaffPassword, updateStaff } from "../api/admin";
 
 // Add a staff account (row = null) or edit one. While editing, the admin can also set a new password.
 export default function StaffFormModal({ row, onClose, onSaved }) {
   const editing = Boolean(row);
+  const [closeRef, close] = useModalClose();
   const [form, setForm] = useState({
     fullName: row?.fullName ?? "",
     email: row?.email ?? "",
@@ -17,7 +20,8 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
-  const [pwMessage, setPwMessage] = useState(null);   // { text, severity } shown under the reset button
+  const [pwMessage, setPwMessage] = useState(null); // { text, ok }
+  const busy = saving || pwBusy;
 
   const change = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -27,14 +31,9 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
     setError("");
     try {
       const res = editing
-        ? await updateStaff(row.id, {
-            fullName: form.fullName,
-            email: form.email,
-            role: form.role,
-            isActive: row.isActive,
-          })
+        ? await updateStaff(row.id, { fullName: form.fullName, email: form.email, role: form.role, isActive: row.isActive })
         : await createStaff(form);
-      onSaved(res.message);
+      close(() => onSaved(res.message));
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -46,10 +45,10 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
     setPwMessage(null);
     try {
       const res = await resetStaffPassword(row.id, newPassword);
-      setPwMessage({ text: res.message, severity: "success" });
+      setPwMessage({ text: res.message, ok: true });
       setNewPassword("");
     } catch (err) {
-      setPwMessage({ text: err.message, severity: "error" });
+      setPwMessage({ text: err.message, ok: false });
     } finally {
       setPwBusy(false);
     }
@@ -57,69 +56,71 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
 
   return (
     <AppModal
+      icon={UserRoundCog}
       title={editing ? "Edit staff account" : "Add staff account"}
+      subtitle={editing ? "Update this account or reset its password." : "Create an account for a library staff member."}
       onClose={onClose}
-      busy={saving || pwBusy}
+      closeRef={closeRef}
+      busy={busy}
       actions={
         <>
-          <Button variant="outlined" onClick={onClose} disabled={saving || pwBusy}>Cancel</Button>
-          <Button type="submit" form="staff-form" variant="contained" disabled={saving || pwBusy}>
-            {saving ? "Saving…" : editing ? "Save changes" : "Create account"}
+          <Button variant="outline" onClick={() => close(onClose)} disabled={busy} className={`h-10 px-5 ${outlineBtn}`}>Cancel</Button>
+          <Button type="submit" form="staff-form" disabled={busy} className={`h-10 px-5 text-sm ${primaryBtn}`}>
+            {saving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+            {editing ? "Save changes" : "Create account"}
           </Button>
         </>
       }
     >
-      <form id="staff-form" className="app-modal-form" onSubmit={handleSubmit}>
-        {error && <Alert severity="error">{error}</Alert>}
-        <TextField label="Full name" value={form.fullName} onChange={change("fullName")} required fullWidth autoFocus />
-        <TextField label="Email" type="email" value={form.email} onChange={change("email")} required fullWidth />
-        <TextField
-          label="Username"
-          value={form.username}
-          onChange={change("username")}
-          disabled={editing}   // the API does not change usernames
-          required
-          fullWidth
-        />
+      <form id="staff-form" onSubmit={handleSubmit} className="space-y-5">
+        {error && <ErrorBanner message={error} />}
+        <Field id="s-name" label="Full name">
+          <IconInput icon={UserRound} id="s-name" value={form.fullName} onChange={change("fullName")} placeholder="Full name" required autoFocus />
+        </Field>
+        <Field id="s-email" label="Email">
+          <IconInput icon={Mail} id="s-email" type="email" value={form.email} onChange={change("email")} placeholder="name@example.com" required />
+        </Field>
+        <Field id="s-user" label="Username" hint={editing ? "Usernames can't be changed." : undefined}>
+          <IconInput icon={AtSign} id="s-user" value={form.username} onChange={change("username")} placeholder="username" disabled={editing} required />
+        </Field>
         {!editing && (
-          <TextField
-            label="Temporary password"
-            type="password"
-            value={form.password}
-            onChange={change("password")}
-            helperText="At least 8 characters."
-            required
-            fullWidth
-          />
+          <Field id="s-pass" label="Temporary password" hint="At least 8 characters.">
+            <IconInput icon={LockKeyhole} id="s-pass" type="password" value={form.password} onChange={change("password")} placeholder="••••••••" required autoComplete="new-password" />
+          </Field>
         )}
-        <TextField select label="Role" value={form.role} onChange={change("role")} fullWidth>
-          <MenuItem value="staff">Staff</MenuItem>
-          <MenuItem value="admin">Admin</MenuItem>
-        </TextField>
+        <Field id="s-role" label="Role">
+          <IconSelect icon={ShieldCheck} id="s-role" value={form.role} onChange={change("role")}>
+            <option value="staff">Staff</option>
+            <option value="admin">Admin</option>
+          </IconSelect>
+        </Field>
       </form>
 
       {editing && (
-        <div className="app-modal-form" style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid #d9eee6" }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Reset password</h3>
-            <p style={{ margin: "4px 0 0", color: "#5e6b66", fontSize: 13 }}>
-              Type a new temporary password for {row.fullName}, then share it with them.
-            </p>
+        <div className="mt-6 space-y-3 rounded-lg border border-[#D5E3DC] bg-[#F8FAF9] p-4">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-[#36AA91]" />
+            <h3 className="text-sm font-extrabold text-[#29463C]">Reset password</h3>
           </div>
-          {pwMessage && <Alert severity={pwMessage.severity}>{pwMessage.text}</Alert>}
-          <TextField
-            label="New password"
+          <p className="text-xs text-[#84968D]">
+            Type a new temporary password for {row.fullName}, then share it with them.
+          </p>
+          {pwMessage && (
+            <p className={`text-xs font-semibold ${pwMessage.ok ? "text-emerald-600" : "text-red-600"}`}>{pwMessage.text}</p>
+          )}
+          <IconInput
+            icon={LockKeyhole}
             type="password"
+            aria-label="New password"
+            placeholder="New password (at least 8 characters)"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            helperText="At least 8 characters."
-            fullWidth
+            autoComplete="new-password"
+            disabled={busy}
           />
-          <div>
-            <Button variant="outlined" onClick={changePassword} disabled={pwBusy || newPassword.length < 8}>
-              {pwBusy ? "Saving…" : "Set new password"}
-            </Button>
-          </div>
+          <Button type="button" variant="outline" onClick={changePassword} disabled={busy || newPassword.length < 8} className={`h-9 ${outlineBtn}`}>
+            {pwBusy ? "Saving..." : "Set new password"}
+          </Button>
         </div>
       )}
     </AppModal>

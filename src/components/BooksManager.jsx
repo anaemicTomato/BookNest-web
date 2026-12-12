@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import {
-  Alert, Button, Chip, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow,
-} from "@mui/material";
+import { Archive, ArchiveRestore, BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import ListCard from "./ListCard";
-import SearchField from "./SearchField";
 import CategoryChips from "./CategoryChips";
+import BookCover from "./BookCover";
 import BookFormModal from "./BookFormModal";
 import BookInfoModal from "./BookInfoModal";
 import ConfirmDialog from "./ConfirmDialog";
 import Toast from "./Toast";
+import {
+  EmptyState, ErrorBanner, FilterTabs, Pill, SearchInput, Spinner,
+  dangerOutlineBtn, outlineBtn, primaryBtn, thClass,
+} from "./kit";
 import { getCategories } from "../api/books";
 import { getAllBooks } from "../api/staff";
 import { archiveBook, deleteBook } from "../api/admin";
@@ -20,12 +23,13 @@ export default function BooksManager({ admin = false }) {
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState(null);
+  const [status, setStatus] = useState("all"); // all, active or archived (admin only)
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [form, setForm] = useState(null);       // { book } while the Add/Edit window is open (book is null when adding)
-  const [info, setInfo] = useState(null);       // the book shown in the information window
-  const [target, setTarget] = useState(null);   // book waiting for Archive confirmation
+  const [form, setForm] = useState(null); // { book } while Add/Edit is open (null book = adding)
+  const [info, setInfo] = useState(null);
+  const [target, setTarget] = useState(null); // book waiting for Archive confirmation
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
@@ -33,15 +37,9 @@ export default function BooksManager({ admin = false }) {
   useEffect(() => {
     let ignore = false;
     getCategories()
-      .then((data) => {
-        if (!ignore) setCategories(data);
-      })
-      .catch((err) => {
-        if (!ignore) setError(err.message);
-      });
-    return () => {
-      ignore = true;
-    };
+      .then((data) => { if (!ignore) setCategories(data); })
+      .catch((err) => { if (!ignore) setError(err.message); });
+    return () => { ignore = true; };
   }, []);
 
   useEffect(() => {
@@ -52,16 +50,11 @@ export default function BooksManager({ admin = false }) {
         setBooks(data);
         setError("");
       })
-      .catch((err) => {
-        if (!ignore) setError(err.message);
-      });
-    return () => {
-      ignore = true;
-    };
+      .catch((err) => { if (!ignore) setError(err.message); });
+    return () => { ignore = true; };
   }, [reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
-  const visible = books ? filterBooks(books, search, categoryId) : null;
 
   async function run(action, book, close) {
     setBusy(true);
@@ -69,7 +62,7 @@ export default function BooksManager({ admin = false }) {
       const res = await action(book.id);
       setToast({ message: res.message, severity: "success" });
     } catch (err) {
-      setToast({ message: err.message, severity: "error" });   // e.g. the book has loan history
+      setToast({ message: err.message, severity: "error" }); // e.g. the book has loan history
     } finally {
       setBusy(false);
       close(null);
@@ -77,87 +70,125 @@ export default function BooksManager({ admin = false }) {
     }
   }
 
-  const stop = (e) => e.stopPropagation();   // buttons inside a row must not also open the information window
+  const counts = {
+    all: books?.length ?? 0,
+    active: books?.filter((b) => !b.isArchived).length ?? 0,
+    archived: books?.filter((b) => b.isArchived).length ?? 0,
+  };
+  const byStatus = (books ?? []).filter(
+    (b) => status === "all" || (status === "active" ? !b.isArchived : b.isArchived),
+  );
+  const visible = books ? filterBooks(byStatus, search, categoryId) : null;
+  const stop = (e) => e.stopPropagation(); // row buttons must not also open the information window
 
   return (
-    <>
-      {error && <Alert severity="error">{error}</Alert>}
+    <div className="space-y-5">
+      {error && <ErrorBanner title="Unable to load books" message={error} />}
 
       <ListCard
         toolbar={
           <>
-            <div className="list-card-row">
-              <SearchField value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
-              <Button variant="contained" disabled={categories.length === 0} onClick={() => setForm({ book: null })}>
-                Add book
-              </Button>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <SearchInput value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
+              <div className="flex flex-wrap items-center gap-3">
+                {admin && books && (
+                  <FilterTabs
+                    value={status}
+                    onChange={setStatus}
+                    options={[
+                      { key: "all", label: "All", count: counts.all },
+                      { key: "active", label: "Active", count: counts.active },
+                      { key: "archived", label: "Archived", count: counts.archived },
+                    ]}
+                  />
+                )}
+                <Button
+                  disabled={categories.length === 0}
+                  onClick={() => setForm({ book: null })}
+                  className={`h-10 gap-2 px-4 text-sm ${primaryBtn}`}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add book
+                </Button>
+              </div>
             </div>
             <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
           </>
         }
       >
-        {!books && !error && <div className="list-card-state"><CircularProgress /></div>}
-        {visible && visible.length === 0 && <div className="list-card-state">No books found.</div>}
+        {!books && !error && <Spinner label="Loading the catalog..." />}
+        {visible && visible.length === 0 && (
+          <EmptyState icon={BookOpen} title="No books found" text="Try a different search, category or status." />
+        )}
+
         {visible && visible.length > 0 && (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Book</TableCell>
-                <TableCell>Category</TableCell>
-                <TableCell>Copies free</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                <th className={thClass}>Book</th>
+                <th className={thClass}>Category</th>
+                <th className={thClass}>Copies free</th>
+                <th className={thClass}>Status</th>
+                <th className={`${thClass} text-right`}>Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF3F0]">
               {visible.map((b) => {
-                const status = bookStatus(b);
+                const st = bookStatus(b);
                 return (
-                  <TableRow
+                  <tr
                     key={b.id}
-                    className="list-card-click"
                     tabIndex={0}
                     onClick={() => setInfo(b)}
                     onKeyDown={(e) => e.key === "Enter" && setInfo(b)}
+                    className={`cursor-pointer transition-colors hover:bg-[#FAFCFB] focus-visible:bg-[#F0F8F4] focus-visible:outline-none ${b.isArchived ? "opacity-70" : ""}`}
                   >
-                    <TableCell>
-                      <strong className="list-card-title">{b.title}</strong>
-                      <span className="list-card-muted">{b.author}</span>
-                    </TableCell>
-                    <TableCell>{b.category}</TableCell>
-                    <TableCell>{b.availableCopies} / {b.totalCopies}</TableCell>
-                    <TableCell><Chip size="small" label={status.label} color={status.color} /></TableCell>
-                    <TableCell align="right" onClick={stop}>
-                      <div className="list-card-actions">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <BookCover seed={b.id} width={36} height={48} />
+                        <div className="min-w-0">
+                          <p className="max-w-[320px] truncate font-semibold text-[#405B50]">{b.title}</p>
+                          <p className="truncate text-xs text-[#91A39A]">{b.author}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-[#71847A]">{b.category}</td>
+                    <td className="whitespace-nowrap px-6 py-4">
+                      <span className="font-extrabold tabular-nums text-[#29463C]">{b.availableCopies}</span>
+                      <span className="text-xs text-[#91A39A]"> / {b.totalCopies}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4"><Pill tone={st.color}>{st.label}</Pill></td>
+                    <td className="px-6 py-4" onClick={stop}>
+                      <div className="flex justify-end gap-2">
                         {admin && b.isArchived ? (
                           <>
-                            <Button size="small" variant="outlined" disabled={busy}
+                            <Button variant="outline" size="sm" disabled={busy} className={`gap-1.5 ${outlineBtn}`}
                               onClick={() => run((id) => archiveBook(id, false), b, () => {})}>
-                              Restore
+                              <ArchiveRestore className="h-3.5 w-3.5" />Restore
                             </Button>
-                            <Button size="small" variant="outlined" color="error" onClick={() => setDeleting(b)}>
-                              Delete
+                            <Button variant="outline" size="sm" className={`gap-1.5 ${dangerOutlineBtn}`} onClick={() => setDeleting(b)}>
+                              <Trash2 className="h-3.5 w-3.5" />Delete
                             </Button>
                           </>
                         ) : (
                           <>
-                            <Button size="small" variant="outlined" onClick={() => setForm({ book: b })}>
-                              Edit
+                            <Button variant="outline" size="sm" className={`gap-1.5 ${outlineBtn}`} onClick={() => setForm({ book: b })}>
+                              <Pencil className="h-3.5 w-3.5" />Edit
                             </Button>
                             {admin && (
-                              <Button size="small" variant="outlined" color="error" onClick={() => setTarget(b)}>
-                                Archive
+                              <Button variant="outline" size="sm" className={`gap-1.5 ${dangerOutlineBtn}`} onClick={() => setTarget(b)}>
+                                <Archive className="h-3.5 w-3.5" />Archive
                               </Button>
                             )}
                           </>
                         )}
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                  </tr>
                 );
               })}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         )}
       </ListCard>
 
@@ -195,6 +226,6 @@ export default function BooksManager({ admin = false }) {
         onCancel={() => setDeleting(null)}
       />
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </>
+    </div>
   );
 }

@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Avatar, Button, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/material";
-import AppModal from "./AppModal";
+import { Check, ClipboardCheck, UsersRound, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import AppModal, { useModalClose } from "./AppModal";
 import ConfirmDialog from "./ConfirmDialog";
+import { EmptyState, Initials, dangerOutlineBtn, outlineBtn, primaryBtn } from "./kit";
 import { approveRegistration, rejectRegistration } from "../api/staff";
 
-const initials = (name) => name.split(" ").slice(0, 2).map((word) => word[0]).join("");
-
 // Staff and admins approve or reject new member registrations.
-// rows comes from the Members page, which also shows the counter on the button.
 // onDecided(message, severity) runs after each decision so the page can refresh.
 export default function RegistrationRequestsModal({ rows, onClose, onDecided }) {
+  const [closeRef, close] = useModalClose();
   const [busyId, setBusyId] = useState(null);
-  const [target, setTarget] = useState(null);   // the request waiting for reject confirmation
+  const [target, setTarget] = useState(null); // request waiting for reject confirmation
 
   async function decide(request, action) {
     setBusyId(request.id);
@@ -30,51 +30,38 @@ export default function RegistrationRequestsModal({ rows, onClose, onDecided }) 
   return (
     <>
       <AppModal
+        icon={ClipboardCheck}
         title="Registration requests"
         subtitle="People who signed up and are waiting to be approved."
         onClose={onClose}
+        closeRef={closeRef}
         closeOnBackdrop
         maxWidth="md"
-        actions={<Button variant="outlined" onClick={onClose}>Close</Button>}
+        flush
+        actions={<Button variant="outline" onClick={() => close(onClose)} className={`h-10 px-5 ${outlineBtn}`}>Close</Button>}
       >
         {rows.length === 0 ? (
-          <p style={{ margin: 0, color: "#5e6b66" }}>No registrations are waiting for approval.</p>
+          <EmptyState icon={UsersRound} title="Nothing waiting" text="No registrations are waiting for approval." />
         ) : (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Applicant</TableCell>
-                <TableCell>Username</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>
-                    <div className="list-card-who">
-                      <Avatar>{initials(r.fullName)}</Avatar>
-                      <div>
-                        <strong>{r.fullName}</strong>
-                        <span className="list-card-muted">{r.email}</span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{r.username}</TableCell>
-                  <TableCell>
-                    <div className="list-card-actions">
-                      <Button variant="contained" size="small" disabled={busyId !== null} onClick={() => decide(r, "approve")}>
-                        Approve
-                      </Button>
-                      <Button variant="outlined" size="small" color="error" disabled={busyId !== null} onClick={() => setTarget(r)}>
-                        Reject
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="divide-y divide-[#EEF3F0]">
+            {rows.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-6 py-4">
+                <Initials name={r.fullName} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-[#405B50]">{r.fullName}</p>
+                  <p className="truncate text-xs text-[#91A39A]">{r.email} · @{r.username}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" disabled={busyId !== null} onClick={() => decide(r, "approve")} className={`gap-1.5 text-xs ${primaryBtn}`}>
+                    <Check className="h-3.5 w-3.5" />Approve
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={busyId !== null} onClick={() => setTarget(r)} className={`gap-1.5 ${dangerOutlineBtn}`}>
+                    <X className="h-3.5 w-3.5" />Reject
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </AppModal>
 

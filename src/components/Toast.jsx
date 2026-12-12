@@ -1,22 +1,15 @@
-import { Snackbar, Alert } from "@mui/material";
+import { useEffect } from "react";
+import { toast as notify } from "sonner";
 
 // toast = { message, severity: "success" | "warning" | "error" } or null
 export default function Toast({ toast, onClose }) {
-  function handleClose(_, reason) {
-    if (reason === "clickaway") return;
+  useEffect(() => {
+    if (!toast) return;
+    const show = notify[toast.severity] ?? notify.success;
+    show(toast.message, { id: toast.message, duration: 6000 });
     onClose();
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toast]);
 
-  return (
-    <Snackbar
-      open={Boolean(toast)}
-      autoHideDuration={6000}
-      onClose={handleClose}
-      anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-    >
-      <Alert severity={toast?.severity ?? "success"} variant="filled" onClose={onClose}>
-        {toast?.message}
-      </Alert>
-    </Snackbar>
-  );
+  return null;
 }

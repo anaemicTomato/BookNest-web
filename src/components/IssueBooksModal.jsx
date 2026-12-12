@@ -1,22 +1,23 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Checkbox, Chip, CircularProgress, IconButton } from "@mui/material";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import AppModal from "./AppModal";
+import { ArrowLeftRight, BookOpen, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import AppModal, { useModalClose } from "./AppModal";
 import BookCover from "./BookCover";
 import BookInfoModal from "./BookInfoModal";
 import CategoryChips from "./CategoryChips";
 import SearchField from "./SearchField";
+import { EmptyState, ErrorBanner, Notice, Pill, Spinner, outlineBtn, pickRow, primaryBtn } from "./kit";
 import { getOpenLoans } from "../api/staff";
 import { bookStatus, filterBooks } from "../utils/books";
-import "./PickModal.css";
 
 // Staff or admin ticks the books a member wants to borrow.
 // books are the non-archived books. initialIds are the books already picked for this member.
 export default function IssueBooksModal({ member, books, categories, initialIds, maxLoans, onCancel, onConfirm }) {
+  const [closeRef, close] = useModalClose();
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState(null);
   const [selected, setSelected] = useState(() => new Set(initialIds));
-  const [borrowed, setBorrowed] = useState(null);   // ids of books this member already has (null while loading)
+  const [borrowed, setBorrowed] = useState(null); // ids of books this member already has (null while loading)
   const [loadError, setLoadError] = useState("");
   const [info, setInfo] = useState(null);
 
@@ -32,12 +33,10 @@ export default function IssueBooksModal({ member, books, categories, initialIds,
         setLoadError(err.message);
         setBorrowed(new Set());
       });
-    return () => {
-      ignore = true;
-    };
+    return () => { ignore = true; };
   }, [member]);
 
-  const room = Math.max(0, maxLoans - member.booksOut);   // how many more books this member may borrow
+  const room = Math.max(0, maxLoans - member.booksOut); // how many more books this member may borrow
   const visible = filterBooks(books, search, categoryId);
 
   function toggle(id) {
@@ -52,37 +51,39 @@ export default function IssueBooksModal({ member, books, categories, initialIds,
   return (
     <>
       <AppModal
+        icon={ArrowLeftRight}
         title={`Issue books to ${member.fullName}`}
         subtitle={`${member.booksOut} ${member.booksOut === 1 ? "book" : "books"} out now. Tick the books they want to borrow.`}
         onClose={onCancel}
+        closeRef={closeRef}
         maxWidth="md"
         flush
         actions={
           <>
-            <span className="pick-foot">
+            <span className="mr-auto text-xs font-semibold text-[#84968D]">
               {selected.size} selected{room > 0 ? ` · up to ${room} allowed` : ""}
             </span>
-            <Button variant="outlined" onClick={onCancel}>Cancel</Button>
-            <Button variant="contained" disabled={selected.size === 0} onClick={() => onConfirm(books.filter((b) => selected.has(b.id)))}>
+            <Button variant="outline" onClick={() => close(onCancel)} className={`h-10 px-5 ${outlineBtn}`}>Cancel</Button>
+            <Button
+              disabled={selected.size === 0}
+              onClick={() => close(() => onConfirm(books.filter((b) => selected.has(b.id))))}
+              className={`h-10 px-5 text-sm ${primaryBtn}`}
+            >
               Confirm
             </Button>
           </>
         }
       >
-        <div className="pick-top">
+        <div className="space-y-3 border-b border-[#EEF3F0] px-6 py-4">
           <SearchField value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
           <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
-          {room === 0 && (
-            <Alert severity="warning">
-              This member already has the maximum of {maxLoans} books out. They need to return one first.
-            </Alert>
-          )}
-          {loadError && <Alert severity="error">{loadError}</Alert>}
+          {room === 0 && <Notice>This member already has the maximum of {maxLoans} books out. They need to return one first.</Notice>}
+          {loadError && <ErrorBanner message={loadError} />}
         </div>
 
-        <div className="pick-list">
-          {!borrowed && <div className="pick-state"><CircularProgress /></div>}
-          {borrowed && visible.length === 0 && <div className="pick-state">No books found.</div>}
+        <div>
+          {!borrowed && <Spinner />}
+          {borrowed && visible.length === 0 && <EmptyState icon={BookOpen} title="No books found" />}
           {borrowed &&
             visible.map((b) => {
               const on = selected.has(b.id);
@@ -90,35 +91,34 @@ export default function IssueBooksModal({ member, books, categories, initialIds,
               const canTick = !has && b.availableCopies > 0 && (on || selected.size < room);
               const status = bookStatus(b);
               return (
-                <label key={b.id} className={`pick-row${on ? " pick-row-on" : ""}${canTick || on ? "" : " pick-row-off"}`}>
-                  <Checkbox
+                <label key={b.id} className={`${pickRow(on)} ${canTick || on ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}>
+                  <input
+                    type="checkbox"
                     checked={on}
                     disabled={!canTick && !on}
                     onChange={() => toggle(b.id)}
-                    slotProps={{ input: { "aria-label": `Select ${b.title}` } }}
+                    aria-label={`Select ${b.title}`}
+                    className="h-4 w-4 shrink-0 accent-[#36AA91]"
                   />
                   <BookCover seed={b.id} width={36} height={48} />
-                  <div className="pick-grow">
-                    <strong>{b.title}</strong>
-                    <span className="pick-muted">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-[#405B50]">{b.title}</p>
+                    <p className="truncate text-xs text-[#91A39A]">
                       {b.author} · {b.category} · {b.availableCopies} of {b.totalCopies} copies available
-                    </span>
+                    </p>
                   </div>
-                  {has ? (
-                    <Chip size="small" color="info" label="Already borrowed" />
-                  ) : (
-                    <Chip size="small" color={status.color} label={status.label} />
-                  )}
-                  <IconButton
-                    size="small"
+                  {has ? <Pill tone="info">Already borrowed</Pill> : <Pill tone={status.color}>{status.label}</Pill>}
+                  <button
+                    type="button"
                     aria-label={`Information about ${b.title}`}
                     onClick={(e) => {
-                      e.preventDefault();   // do not tick the box
+                      e.preventDefault(); // do not tick the box
                       setInfo(b);
                     }}
+                    className="rounded-lg p-1.5 text-[#9AADA6] hover:bg-[#F0F8F4] hover:text-[#36AA91]"
                   >
-                    <InfoOutlinedIcon fontSize="small" />
-                  </IconButton>
+                    <Info className="h-4 w-4" />
+                  </button>
                 </label>
               );
             })}

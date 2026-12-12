@@ -1,12 +1,44 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Paper, Chip, Alert, CircularProgress, Tooltip } from "@mui/material";
+import { BookOpen, CalendarClock, LayoutDashboard, Sparkles, Wallet } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
 import BookCover from "../../components/BookCover";
+import { EmptyState, ErrorBanner, Pill, Spinner, cardClass } from "../../components/kit";
 import { useAuth } from "../../auth/AuthContext";
 import { getMemberDashboard } from "../../api/member";
-import "./Dashboard.css";
-import { dueStatus } from "../../utils/loans";
+import { dueStatus, peso } from "../../utils/loans";
+
+function Stat({ label, value, description, icon: Icon, color }) {
+  return (
+    <div className={`${cardClass} p-4`}>
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[13px] font-semibold text-[#71847A]">{label}</p>
+          <p className="mt-3 text-[30px] font-extrabold leading-none tracking-tight text-[#203C34]">{value}</p>
+        </div>
+        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${color}`}>
+          <Icon className="h-5 w-5" strokeWidth={2} />
+        </div>
+      </div>
+      <p className="mt-4 text-[11px] font-medium text-[#9AA9A2]">{description}</p>
+    </div>
+  );
+}
+
+function Panel({ icon: Icon, title, subtitle, children }) {
+  return (
+    <section className={`${cardClass} overflow-hidden`}>
+      <div className="border-b border-[#EEF3F0] px-5 py-5 sm:px-6">
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-[#36AA91]" />
+          <h2 className="text-[15px] font-extrabold text-[#29463C]">{title}</h2>
+        </div>
+        <p className="mt-1 text-xs text-[#91A39A]">{subtitle}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -22,55 +54,41 @@ export default function Dashboard() {
   const firstName = user.fullName.split(" ")[0];
 
   return (
-    <>
+    <div className="space-y-5">
       <PageHeader
+        icon={LayoutDashboard}
+        eyebrow="My library"
         title={`Hi, ${firstName}`}
         subtitle="Here is what you have borrowed and what is coming up."
       />
 
-      {error && <Alert severity="error">{error}</Alert>}
-      {!data && !error && (
-        <div className="dash-loading">
-          <CircularProgress />
-        </div>
-      )}
+      {error && <ErrorBanner title="Unable to load your dashboard" message={error} />}
+      {!data && !error && <Spinner label="Loading your dashboard..." />}
 
       {data && (
         <>
-          <div className="dash-stats">
-            <Paper elevation={0} className="dash-card dash-stat">
-              <span className="dash-muted">Books borrowed</span>
-              <strong>{data.borrowed.length}</strong>
-            </Paper>
-            <Paper elevation={0} className="dash-card dash-stat">
-              <span className="dash-muted">Due soon</span>
-              <strong className="dash-warn">
-                {data.borrowed.filter((b) => b.daysLeft <= 3).length}
-              </strong>
-            </Paper>
-            <Paper elevation={0} className="dash-card dash-stat">
-              <span className="dash-muted">Unpaid fines</span>
-              <strong className="dash-danger">₱{data.unpaidFines.toFixed(2)}</strong>
-            </Paper>
-          </div>
+          <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Stat label="Books borrowed" value={data.borrowed.length} description="Currently on loan" icon={BookOpen} color="bg-emerald-50 text-emerald-600" />
+            <Stat label="Due soon" value={data.borrowed.filter((b) => b.daysLeft <= 3).length} description="Due within 3 days" icon={CalendarClock} color="bg-amber-50 text-amber-600" />
+            <Stat label="Unpaid fines" value={peso(data.unpaidFines)} description="Pay at the library desk" icon={Wallet} color="bg-red-50 text-red-600" />
+          </section>
 
-          <Paper elevation={0} className="dash-card">
-            <h2>Currently borrowed</h2>
+          <Panel icon={BookOpen} title="Currently borrowed" subtitle="Books you have right now">
             {data.borrowed.length === 0 ? (
-              <p className="dash-muted">You have no borrowed books right now.</p>
+              <EmptyState icon={BookOpen} title="Nothing borrowed" text="You have no borrowed books right now." />
             ) : (
-              <div className="dash-borrowed">
+              <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6 min-[1300px]:grid-cols-3">
                 {data.borrowed.map((book) => {
                   const status = dueStatus(book.daysLeft);
                   return (
-                    <div key={book.id} className="dash-item">
+                    <div key={book.id} className="flex items-center gap-4 rounded-xl border border-[#E8EFEB] p-3">
                       <BookCover seed={book.id} width={48} height={64} />
-                      <div>
-                        <div className="dash-item-title">{book.title}</div>
-                        <div className="dash-muted">{book.author}</div>
-                        <div className="dash-item-due">
-                          Due {book.dueDate}{" "}
-                          <Chip size="small" label={status.label} color={status.color} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-[#405B50]">{book.title}</p>
+                        <p className="truncate text-xs text-[#91A39A]">{book.author}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-[#71847A]">Due {book.dueDate}</span>
+                          <Pill tone={status.color}>{status.label}</Pill>
                         </div>
                       </div>
                     </div>
@@ -78,29 +96,28 @@ export default function Dashboard() {
                 })}
               </div>
             )}
-          </Paper>
+          </Panel>
 
-          <Paper elevation={0} className="dash-card">
-            <h2>New arrivals</h2>
-            <div className="dash-arrivals">
+          <Panel icon={Sparkles} title="New arrivals" subtitle="Recently added to the catalog">
+            <div className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-4 sm:p-6 lg:grid-cols-6">
               {data.newArrivals.map((book) => (
-                <Tooltip key={book.id} title="View in catalog" arrow>
-                  {/* state tells the book page to show "Back to dashboard" instead of "Back to catalog" */}
-                  <Link
-                    to={`/member/catalog/${book.id}`}
-                    state={{ from: "dashboard" }}
-                    className="dash-arrival"
-                  >
-                    <BookCover seed={book.id} height={110} />
-                    <div className="dash-arrival-title">{book.title}</div>
-                    <div className="dash-muted">{book.author}</div>
-                  </Link>
-                </Tooltip>
+                // state tells the book page to show "Back to dashboard" instead of "Back to catalog"
+                <Link
+                  key={book.id}
+                  to={`/member/catalog/${book.id}`}
+                  state={{ from: "dashboard" }}
+                  title="View in catalog"
+                  className="group block min-w-0"
+                >
+                  <BookCover seed={book.id} height={130} />
+                  <p className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-[#29463C] group-hover:text-[#269A7E]">{book.title}</p>
+                  <p className="truncate text-xs text-[#91A39A]">{book.author}</p>
+                </Link>
               ))}
             </div>
-          </Paper>
+          </Panel>
         </>
       )}
-    </>
+    </div>
   );
 }

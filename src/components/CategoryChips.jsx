@@ -1,25 +1,17 @@
-import { Chip } from "@mui/material";
+const chip = (on) =>
+  `rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+    on ? "border-[#4BC3A8] bg-[#E9F7F1] text-[#269A7E]" : "border-[#E1ECE7] text-[#71847A] hover:border-[#B7DCD0]"
+  }`;
 
-// "All" plus one chip per category, like the member Catalog. value is a category id or null (All).
+// "All" plus one chip per category. value is a category id or null (All).
 export default function CategoryChips({ categories, value, onChange }) {
   return (
-    <div className="category-chips" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-      <Chip
-        label="All"
-        clickable
-        color={value === null ? "primary" : "default"}
-        variant={value === null ? "filled" : "outlined"}
-        onClick={() => onChange(null)}
-      />
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={chip(value === null)} onClick={() => onChange(null)}>All</button>
       {categories.map((c) => (
-        <Chip
-          key={c.id}
-          label={c.name}
-          clickable
-          color={value === c.id ? "primary" : "default"}
-          variant={value === c.id ? "filled" : "outlined"}
-          onClick={() => onChange(c.id)}
-        />
+        <button key={c.id} type="button" className={chip(value === c.id)} onClick={() => onChange(c.id)}>
+          {c.name}
+        </button>
       ))}
     </div>
   );

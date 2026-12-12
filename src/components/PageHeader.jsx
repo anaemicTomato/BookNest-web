@@ -1,25 +1,17 @@
-import { Avatar } from "@mui/material";
-import { useAuth } from "../auth/AuthContext";
-import "./PageHeader.css";
-
-export default function PageHeader({ title, subtitle }) {
-  const { user } = useAuth();
-  const initials = user.fullName
-    .split(" ")
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("");
-
+export default function PageHeader({ icon: Icon, eyebrow, title, subtitle, children }) {
   return (
-    <header className="page-header">
+    <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
       <div>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
+        {eyebrow && (
+          <div className="mb-2 flex items-center gap-2">
+            {Icon && <Icon className="h-4 w-4 text-[#36AA91]" />}
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#36AA91]">{eyebrow}</span>
+          </div>
+        )}
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#203C34]">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-[#84968D]">{subtitle}</p>}
       </div>
-      <div className="page-user">
-        <Avatar>{initials}</Avatar>
-        <span>{user.fullName}</span>
-      </div>
-    </header>
+      {children}
+    </section>
   );
 }
