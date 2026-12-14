@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ChartNoAxesCombined, Printer, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChartNoAxesCombined, FileDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PageHeader from "../../components/PageHeader";
 import { ErrorBanner, Pill, Spinner, cardClass, inputClass, outlineBtn, primaryBtn } from "../../components/kit";
+import { useAuth } from "../../auth/AuthContext";
+import { downloadReportPdf } from "../../utils/reportPdf";
 import { getActiveLoansReport, getOverdueReport, getPopularReport } from "../../api/staff";
 
 const isoDay = (d) => d.toISOString().slice(0, 10);
@@ -50,6 +52,7 @@ function Row({ name, detail, children }) {
 }
 
 export default function Reports() {
+  const { user } = useAuth();
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 6);
@@ -65,7 +68,7 @@ export default function Reports() {
     Promise.all([getActiveLoansReport(), getOverdueReport(), getPopularReport(from, to)])
       .then(([active, overdue, popular]) => {
         if (ignore) return;
-        setData({ active, overdue, popular });
+        setData({ active, overdue, popular, from, to });
         setError("");
       })
       .catch((err) => { if (!ignore) setError(err.message); });
@@ -94,8 +97,13 @@ export default function Reports() {
 
         <div className="ml-auto flex flex-wrap gap-2">
           <Button onClick={generate} className={`h-10 px-5 text-sm ${primaryBtn}`}>Generate report</Button>
-          <Button variant="outline" onClick={() => window.print()} className={`h-10 gap-2 px-4 text-sm ${outlineBtn}`}>
-            <Printer className="h-4 w-4" />Export PDF
+          <Button
+            variant="outline"
+            disabled={!data}
+            onClick={() => downloadReportPdf({ data, from: data.from, to: data.to, generatedBy: `${user.fullName} (${user.role})` })}
+            className={`h-10 gap-2 px-4 text-sm ${outlineBtn}`}
+          >
+            <FileDown className="h-4 w-4" />Export PDF
           </Button>
         </div>
       </div>

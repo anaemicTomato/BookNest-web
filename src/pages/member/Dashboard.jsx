@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { BookOpen, CalendarClock, LayoutDashboard, Sparkles, Wallet } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
 import BookCover from "../../components/BookCover";
 import { EmptyState, ErrorBanner, Pill, Spinner, cardClass } from "../../components/kit";
+import BookModal from "../../components/BookModal";
+import Toast from "../../components/Toast";
 import { useAuth } from "../../auth/AuthContext";
 import { getMemberDashboard } from "../../api/member";
 import { dueStatus, peso } from "../../utils/loans";
@@ -44,6 +45,8 @@ export default function Dashboard() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [openId, setOpenId] = useState(null); // the new-arrival book whose modal is open
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
     getMemberDashboard()
@@ -101,23 +104,27 @@ export default function Dashboard() {
           <Panel icon={Sparkles} title="New arrivals" subtitle="Recently added to the catalog">
             <div className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-4 sm:p-6 lg:grid-cols-6">
               {data.newArrivals.map((book) => (
-                // state tells the book page to show "Back to dashboard" instead of "Back to catalog"
-                <Link
+                <button
                   key={book.id}
-                  to={`/member/catalog/${book.id}`}
-                  state={{ from: "dashboard" }}
-                  title="View in catalog"
-                  className="group block min-w-0"
+                  type="button"
+                  onClick={() => setOpenId(book.id)}
+                  title="View book"
+                  className="group flex min-w-0 flex-col items-stretch justify-start text-left"
                 >
                   <BookCover seed={book.id} height={130} />
                   <p className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-[#29463C] group-hover:text-[#269A7E]">{book.title}</p>
                   <p className="truncate text-xs text-[#91A39A]">{book.author}</p>
-                </Link>
+                </button>
               ))}
             </div>
           </Panel>
         </>
       )}
+
+      {openId !== null && (
+        <BookModal key={openId} bookId={openId} onClose={() => setOpenId(null)} onToast={setToast} />
+      )}
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

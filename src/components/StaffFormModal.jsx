@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { AtSign, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck, UserRound, UserRoundCog } from "lucide-react";
+import { AtSign, KeyRound, LoaderCircle, LockKeyhole, Mail, ShieldCheck, UserRoundCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AppModal, { useModalClose } from "./AppModal";
 import { ErrorBanner, Field, IconInput, IconSelect, outlineBtn, primaryBtn } from "./kit";
+import NameFields from "./NameFields";
+import IdNumberInput from "./IdNumberInput";
+import { ID_PATTERN, nameParts } from "../utils/people";
 import { createStaff, resetStaffPassword, updateStaff } from "../api/admin";
 
 // Add a staff account (row = null) or edit one. While editing, the admin can also set a new password.
@@ -10,9 +13,10 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
   const editing = Boolean(row);
   const [closeRef, close] = useModalClose();
   const [form, setForm] = useState({
-    fullName: row?.fullName ?? "",
+    ...nameParts(row),
     email: row?.email ?? "",
     username: row?.username ?? "",
+    idNumber: row?.idNumber ?? "",
     password: "",
     role: row?.role ?? "staff",
   });
@@ -27,11 +31,15 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (form.role === "staff" && !ID_PATTERN.test(form.idNumber)) {
+      setError("The ID number must look like 2019-0102.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       const res = editing
-        ? await updateStaff(row.id, { fullName: form.fullName, email: form.email, role: form.role, isActive: row.isActive })
+        ? await updateStaff(row.id, { firstName: form.firstName, middleName: form.middleName, lastName: form.lastName, email: form.email, role: form.role, isActive: row.isActive, idNumber: form.role === "staff" ? form.idNumber : null })
         : await createStaff(form);
       close(() => onSaved(res.message));
     } catch (err) {
@@ -74,15 +82,17 @@ export default function StaffFormModal({ row, onClose, onSaved }) {
     >
       <form id="staff-form" onSubmit={handleSubmit} className="space-y-5">
         {error && <ErrorBanner message={error} />}
-        <Field id="s-name" label="Full name">
-          <IconInput icon={UserRound} id="s-name" value={form.fullName} onChange={change("fullName")} placeholder="Full name" required autoFocus />
-        </Field>
+        <NameFields idPrefix="s" form={form} change={change} autoFocus />
         <Field id="s-email" label="Email">
           <IconInput icon={Mail} id="s-email" type="email" value={form.email} onChange={change("email")} placeholder="name@example.com" required />
         </Field>
-        <Field id="s-user" label="Username" hint={editing ? "Usernames can't be changed." : undefined}>
-          <IconInput icon={AtSign} id="s-user" value={form.username} onChange={change("username")} placeholder="username" disabled={editing} required />
-        </Field>
+        {form.role === "staff" ? (
+          <IdNumberInput id="s-id" value={form.idNumber} onChange={(v) => setForm((f) => ({ ...f, idNumber: v }))} hint="Staff are issued ID numbers and log in with them, e.g. 2019-0102." />
+        ) : (
+          <Field id="s-user" label="Username" hint={editing ? "Usernames can't be changed." : "Admins log in with a username."}>
+            <IconInput icon={AtSign} id="s-user" value={form.username} onChange={change("username")} placeholder="username" disabled={editing} required />
+          </Field>
+        )}
         {!editing && (
           <Field id="s-pass" label="Temporary password" hint="At least 8 characters.">
             <IconInput icon={LockKeyhole} id="s-pass" type="password" value={form.password} onChange={change("password")} placeholder="••••••••" required autoComplete="new-password" />

@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -120,7 +120,7 @@ export default function Login() {
                 htmlFor="username"
                 className="text-sm font-semibold text-[#2e5e82]"
               >
-                Username
+                Username or ID number
               </Label>
 
               <div className="group relative">
@@ -129,7 +129,7 @@ export default function Login() {
                 <Input
                   id="username"
                   type="text"
-                  placeholder="Enter your username"
+                  placeholder="Type username or ID number"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   required
@@ -203,21 +203,8 @@ export default function Login() {
             </Button>
           </form>
 
-          {/* Registration */}
-          <div className="mt-6 border-t border-[#EDF2EF] pt-5 text-center">
-            <p className="text-sm text-[#84938D]">
-              Don't have an account yet?{" "}
-              <Link
-                to="/register"
-                className="font-bold text-[#36AA91] transition-colors hover:text-[#25866F] hover:underline"
-              >
-                Register here
-              </Link>
-            </p>
-          </div>
-
           {/* Footer */}
-          <p className="mt-5 text-center text-[10px] leading-4 tracking-wide text-[#A2B0AA]">
+          <p className="mt-8 text-center text-[10px] leading-4 tracking-wide text-[#A2B0AA]">
             © {new Date().getFullYear()} BookNest
             <br />
             {INSTITUTION}

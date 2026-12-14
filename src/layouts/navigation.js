@@ -22,7 +22,7 @@ export const MEMBER_GROUPS = [
     section: "MY ACCOUNT",
     items: [
       { to: "/member/my-books", label: "My Books", icon: Bookmark },
-      { to: "/member/loan-status", label: "Loan Status", icon: ClipboardList },
+      { to: "/member/loan-status", label: "Borrow Status", icon: ClipboardList },
     ],
   },
 ];

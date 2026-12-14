@@ -37,11 +37,20 @@ export const getPopularReport = (from, to) => {
   return api(`/staff/reports/popular${q ? `?${q}` : ""}`);
 };
 
-export const getPendingRegistrations = () => api("/staff/registrations");
-export const approveRegistration = (id) =>
-  api(`/staff/registrations/${id}/approve`, { method: "POST" });
-export const rejectRegistration = (id) =>
-  api(`/staff/registrations/${id}/reject`, { method: "POST" });
+// Borrow / return requests sent by members (type = "borrow" | "return")
+export const getRequestCounts = () => api("/staff/requests/counts");
+export const getRequests = (type) => api(`/staff/requests?type=${type}`);
+export const approveRequests = (requestIds) =>
+  api("/staff/requests/approve", { method: "POST", body: { requestIds } });
+
+// Loan settings: fine per day, books per member, loan days
+export const getSettings = () => api("/staff/settings");
+export const saveSettings = (body) => api("/staff/settings", { method: "PUT", body });
+
+// Book categories (Book Management -> Edit categories)
+export const addCategory = (name) => api("/staff/categories", { method: "POST", body: { name } });
+export const renameCategory = (id, name) => api(`/staff/categories/${id}`, { method: "PUT", body: { name } });
+export const deleteCategory = (id) => api(`/staff/categories/${id}`, { method: "DELETE" });
 
 // Members: add and edit (staff and admin)
 export const createMember = (body) => api("/staff/members", { method: "POST", body });

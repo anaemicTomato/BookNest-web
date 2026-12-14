@@ -96,7 +96,7 @@ export default function ManageStaff() {
       <ListCard
         toolbar={
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <SearchInput value={search} onChange={setSearch} placeholder="Search staff by name or email" />
+            <SearchInput value={search} onChange={setSearch} placeholder="Search staff by name, email or ID number" />
             {rows && (
               <FilterTabs
                 value={filter}
@@ -137,7 +137,7 @@ export default function ManageStaff() {
                             {row.fullName}
                             {isMe && <span className="ml-2 text-[11px] font-medium text-[#91A39A]">(you)</span>}
                           </p>
-                          <p className="truncate text-xs text-[#91A39A]">{row.email}</p>
+                          <p className="truncate text-xs text-[#91A39A]">{row.idNumber ? `${row.idNumber} · ` : ""}{row.email}</p>
                         </div>
                       </div>
                     </td>

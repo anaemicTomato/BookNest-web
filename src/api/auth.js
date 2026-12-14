@@ -24,14 +24,3 @@ export async function loginRequest(username, password) {
   if (!res.ok) throw new Error(data?.message ?? "Something went wrong. Please try again.");
   return data; // { token, role, fullName }
 }
-
-export async function registerRequest({ fullName, email, username, password }) {
-  const res = await fetch("/api/auth/register", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fullName, email, username, password }),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.message ?? "Something went wrong. Please try again.");
-  return data;
-}

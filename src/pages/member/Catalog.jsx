@@ -3,6 +3,8 @@ import { BookOpen, LibraryBig } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
 import BookCard from "../../components/BookCard";
 import CategoryChips from "../../components/CategoryChips";
+import BookModal from "../../components/BookModal";
+import Toast from "../../components/Toast";
 import { EmptyState, ErrorBanner, SearchInput, Spinner, cardClass } from "../../components/kit";
 import { getBooks, getCategories } from "../../api/books";
 
@@ -13,6 +15,8 @@ export default function Catalog() {
   const [categoryId, setCategoryId] = useState(null);
   const [books, setBooks] = useState(null);
   const [error, setError] = useState("");
+  const [openId, setOpenId] = useState(null); // the book whose modal is open
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
     getCategories()
@@ -49,7 +53,7 @@ export default function Catalog() {
         icon={LibraryBig}
         eyebrow="Library"
         title="Catalog"
-        subtitle="Search the library and open a book to borrow or reserve it."
+        subtitle="Search the library and open a book to request it or reserve it."
       />
 
       <div className={`${cardClass} space-y-4 p-5`}>
@@ -73,11 +77,25 @@ export default function Catalog() {
           </p>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 min-[1400px]:grid-cols-5 min-[1700px]:grid-cols-6">
             {books.map((book) => (
-              <BookCard key={book.id} book={book} />
+              <BookCard key={book.id} book={book} onOpen={(b) => setOpenId(b.id)} />
             ))}
           </div>
         </>
       )}
+
+      {openId !== null && (
+        <BookModal
+          key={openId}
+          bookId={openId}
+          onClose={() => setOpenId(null)}
+          onToast={(t) => {
+            setToast(t);
+            // availability may have changed after a reserve
+            getBooks({ search: query, categoryId }).then(setBooks).catch(() => {});
+          }}
+        />
+      )}
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }
