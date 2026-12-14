@@ -11,5 +11,6 @@ export function getBooks({ search, categoryId } = {}) {
 }
 
 export const getBook = (id) => api(`/books/${id}`);
-export const borrowBook = (id) => api(`/books/${id}/borrow`, { method: "POST" });
+// A member sends a borrow request; staff approve it on Issue & Return
+export const requestBorrow = (id) => api(`/books/${id}/borrow-request`, { method: "POST" });
 export const reserveBook = (id) => api(`/books/${id}/reserve`, { method: "POST" });

@@ -5,9 +5,11 @@ import { ThemeProvider, CssBaseline } from "@mui/material";
 import "@fontsource/manrope/400.css";
 import "@fontsource/manrope/500.css";
 import "@fontsource/manrope/700.css";
+import "./index.css";
 import theme from "./theme";
 import { AuthProvider } from "./auth/AuthContext";
 import App from "./App";
+
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
