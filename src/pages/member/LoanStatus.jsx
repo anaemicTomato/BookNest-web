@@ -1,24 +1,34 @@
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Chip,
-  CircularProgress,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-} from "@mui/material";
+import { BookmarkCheck, CalendarClock, ClipboardList, Wallet } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
+import { EmptyState, ErrorBanner, Notice, Pill, Spinner, cardClass } from "../../components/kit";
 import { getLoanStatus } from "../../api/member";
 import { dueStatus, peso } from "../../utils/loans";
-import "./LoanStatus.css";
 
 function ordinal(n) {
   const suffix = ["th", "st", "nd", "rd"];
   const v = n % 100;
   return n + (suffix[(v - 20) % 10] || suffix[v] || suffix[0]);
+}
+
+const th = "bg-[#F8FAF9] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-[#91A39A]";
+const td = "px-6 py-3.5";
+
+function Panel({ icon: Icon, title, subtitle, tone, children }) {
+  return (
+    <section className={`${cardClass} overflow-hidden`}>
+      <div className="flex items-center justify-between gap-3 border-b border-[#EEF3F0] px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-extrabold text-[#29463C]">{title}</h2>
+          <p className="mt-0.5 text-xs text-[#91A39A]">{subtitle}</p>
+        </div>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+          <Icon className="h-5 w-5" strokeWidth={2} />
+        </div>
+      </div>
+      {children}
+    </section>
+  );
 }
 
 export default function LoanStatus() {
@@ -32,118 +42,106 @@ export default function LoanStatus() {
   }, []);
 
   return (
-    <>
-      <PageHeader title="Loan Status" subtitle="Deadlines, hold requests and fines in one place." />
+    <div className="space-y-5">
+      <PageHeader icon={ClipboardList} eyebrow="My account" title="Borrow status" subtitle="Deadlines, hold requests and fines in one place." />
 
-      {error && <Alert severity="error">{error}</Alert>}
-      {!data && !error && (
-        <div className="ls-state">
-          <CircularProgress />
-        </div>
-      )}
+      {error && <ErrorBanner title="Unable to load your borrow status" message={error} />}
+      {!data && !error && <Spinner label="Loading your borrow status..." />}
 
       {data && (
-        <div className="ls-layout">
-          <div className="ls-main">
-            <Paper elevation={0} className="ls-card">
-              <h2>Active deadlines</h2>
+        <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
+          <div className="min-w-0 space-y-4">
+            <Panel icon={CalendarClock} title="Active deadlines" subtitle="When your borrowed books are due" tone="bg-amber-50 text-amber-600">
               {data.deadlines.length === 0 ? (
-                <p className="ls-muted">You have no borrowed books right now.</p>
+                <EmptyState icon={CalendarClock} title="No deadlines" text="You have no borrowed books right now." />
               ) : (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Book</TableCell>
-                      <TableCell>Due date</TableCell>
-                      <TableCell>Time left</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {data.deadlines.map((d) => {
-                      const status = dueStatus(d.daysLeft);
-                      return (
-                        <TableRow key={d.loanId}>
-                          <TableCell>{d.title}</TableCell>
-                          <TableCell>{d.dueDate}</TableCell>
-                          <TableCell>
-                            <Chip size="small" label={status.label} color={status.color} />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr><th className={th}>Book</th><th className={th}>Due date</th><th className={th}>Time left</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EEF3F0]">
+                      {data.deadlines.map((d) => {
+                        const status = dueStatus(d.daysLeft);
+                        return (
+                          <tr key={d.loanId} className="hover:bg-[#FAFCFB]">
+                            <td className={`${td} font-semibold text-[#405B50]`}>{d.title}</td>
+                            <td className={`${td} whitespace-nowrap text-[#71847A]`}>{d.dueDate}</td>
+                            <td className={`${td} whitespace-nowrap`}><Pill tone={status.color}>{status.label}</Pill></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </Paper>
+            </Panel>
 
-            <Paper elevation={0} className="ls-card">
-              <h2>Hold requests</h2>
+            <Panel icon={BookmarkCheck} title="Hold requests" subtitle="Books you are waiting for" tone="bg-violet-50 text-violet-600">
               {data.holds.length === 0 ? (
-                <p className="ls-muted">You have no hold requests.</p>
+                <EmptyState icon={BookmarkCheck} title="No hold requests" text="Reserve a book from the catalog when no copy is free." />
               ) : (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Book</TableCell>
-                      <TableCell>Place in line</TableCell>
-                      <TableCell>Status</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {data.holds.map((h) => (
-                      <TableRow key={h.id}>
-                        <TableCell>{h.title}</TableCell>
-                        <TableCell>{h.status === "ready" ? "—" : ordinal(h.placeInLine)}</TableCell>
-                        <TableCell>
-                          {h.status === "ready" ? (
-                            <Chip size="small" color="success" label="Ready for pickup" />
-                          ) : (
-                            <Chip size="small" color="warning" label="Waiting" />
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr><th className={th}>Book</th><th className={th}>Place in line</th><th className={th}>Status</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EEF3F0]">
+                      {data.holds.map((h) => (
+                        <tr key={h.id} className="hover:bg-[#FAFCFB]">
+                          <td className={`${td} font-semibold text-[#405B50]`}>{h.title}</td>
+                          <td className={`${td} text-[#71847A]`}>{h.status === "ready" ? "—" : ordinal(h.placeInLine)}</td>
+                          <td className={`${td} whitespace-nowrap`}>
+                            {h.status === "ready" ? <Pill tone="success">Ready for pickup</Pill> : <Pill tone="warning">Waiting</Pill>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </Paper>
+            </Panel>
           </div>
 
-          <Paper elevation={0} className="ls-card ls-side">
-            <h2>Fines and fees</h2>
-            <div className={data.totalUnpaid > 0 ? "ls-total ls-total-due" : "ls-total"}>
-              {peso(data.totalUnpaid)}
+          <Panel icon={Wallet} title="Fines and fees" subtitle="Charges for late returns" tone="bg-red-50 text-red-600">
+            <div className="space-y-4 p-5 sm:p-6">
+              <div>
+                <p className={`text-4xl font-extrabold tracking-tight ${data.totalUnpaid > 0 ? "text-red-600" : "text-[#203C34]"}`}>
+                  {peso(data.totalUnpaid)}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-[#91A39A]">Unpaid balance</p>
+              </div>
+
+              {data.fines.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border border-[#E8EFEB]">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr>
+                        <th className={`${th} !px-4`}>Book</th>
+                        <th className={`${th} !px-4`}>Days late</th>
+                        <th className={`${th} !px-4 text-right`}>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EEF3F0]">
+                      {data.fines.map((f) => (
+                        <tr key={f.fineId}>
+                          <td className="px-4 py-3 font-semibold text-[#405B50]">{f.title}</td>
+                          <td className="px-4 py-3 text-[#71847A]">{f.daysLate}</td>
+                          <td className="px-4 py-3 text-right font-bold tabular-nums text-[#29463C]">{peso(f.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <Notice>
+                Fines are {peso(data.finePerDay)} per day late. Pay at the library desk and staff will record it.
+              </Notice>
             </div>
-            <div className="ls-muted">Unpaid balance</div>
-
-            {data.fines.length > 0 && (
-              <Table size="small" className="ls-fines">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Book</TableCell>
-                    <TableCell>Days late</TableCell>
-                    <TableCell align="right">Amount</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {data.fines.map((f) => (
-                    <TableRow key={f.fineId}>
-                      <TableCell>{f.title}</TableCell>
-                      <TableCell>{f.daysLate}</TableCell>
-                      <TableCell align="right">{peso(f.amount)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-
-            <Alert severity="warning" className="ls-note">
-              Fines are {peso(data.finePerDay)} per day late. Pay at the library desk and staff will
-              record it.
-            </Alert>
-          </Paper>
+          </Panel>
         </div>
       )}
-    </>
+    </div>
   );
 }
