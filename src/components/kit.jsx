@@ -87,7 +87,8 @@ export function SearchInput({ value, onChange, placeholder }) {
 }
 
 // options: [{ key, label, count? }]
-export function FilterTabs({ options, value, onChange }) {
+// size="lg" makes the tabs a bit bigger (used on Issue & Return)
+export function FilterTabs({ options, value, onChange, size = "md" }) {
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((o) => {
@@ -97,7 +98,7 @@ export function FilterTabs({ options, value, onChange }) {
             key={o.key}
             type="button"
             onClick={() => onChange(o.key)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+            className={`rounded-lg font-bold transition-colors ${size === "lg" ? "px-6 py-2.5 text-sm" : "px-3 py-1.5 text-xs"} ${
               on ? "bg-[#58ccb2] text-white shadow-sm" : "bg-[#F0F8F4] text-[#71847A] hover:text-[#269A7E]"
             }`}
           >

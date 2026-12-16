@@ -43,10 +43,10 @@ export default function LoanStatus() {
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={ClipboardList} eyebrow="My account" title="Loan status" subtitle="Deadlines, hold requests and fines in one place." />
+      <PageHeader icon={ClipboardList} eyebrow="My account" title="Borrow status" subtitle="Deadlines, hold requests and fines in one place." />
 
-      {error && <ErrorBanner title="Unable to load your loan status" message={error} />}
-      {!data && !error && <Spinner label="Loading your loan status..." />}
+      {error && <ErrorBanner title="Unable to load your borrow status" message={error} />}
+      {!data && !error && <Spinner label="Loading your borrow status..." />}
 
       {data && (
         <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">

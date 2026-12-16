@@ -51,7 +51,7 @@ export default function AppModal({
     >
       <DialogContent
         className={`flex max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border border-[#BCCFC6] bg-white p-0 shadow-2xl shadow-[#1E4637]/25 ring-0 ${
-          maxWidth === "md" ? "sm:max-w-2xl" : "sm:max-w-lg"
+          maxWidth === "xl" ? "sm:max-w-5xl" : maxWidth === "md" ? "sm:max-w-2xl" : "sm:max-w-lg"
         }`}
       >
 

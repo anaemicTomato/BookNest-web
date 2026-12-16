@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookMarked, BookOpen, Undo2 } from "lucide-react";
+import { BookMarked, BookOpen, ClipboardList, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageHeader from "../../components/PageHeader";
 import ListCard from "../../components/ListCard";
@@ -7,8 +7,8 @@ import BookCover from "../../components/BookCover";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import Toast from "../../components/Toast";
 import { EmptyState, ErrorBanner, FilterTabs, Pill, Spinner, primaryBtn, thClass } from "../../components/kit";
-import { getCurrentLoans, getHistory, returnLoan } from "../../api/member";
-import { dueStatus, peso } from "../../utils/loans";
+import { getBorrowRequests, getCurrentLoans, getHistory, requestReturn } from "../../api/member";
+import { dueStatus } from "../../utils/loans";
 
 function BookCell({ book }) {
   return (
@@ -28,6 +28,7 @@ export default function MyBooks() {
   const [tab, setTab] = useState("current");
   const [loans, setLoans] = useState(null);
   const [history, setHistory] = useState([]);
+  const [requests, setRequests] = useState([]); // pending borrow requests
   const [error, setError] = useState("");
   const [target, setTarget] = useState(null); // the loan waiting for return confirmation
   const [busy, setBusy] = useState(false);
@@ -36,11 +37,12 @@ export default function MyBooks() {
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([getCurrentLoans(), getHistory()])
-      .then(([current, past]) => {
+    Promise.all([getCurrentLoans(), getHistory(), getBorrowRequests()])
+      .then(([current, past, pending]) => {
         if (ignore) return;
         setLoans(current);
         setHistory(past);
+        setRequests(pending);
         setError("");
       })
       .catch((err) => {
@@ -56,16 +58,8 @@ export default function MyBooks() {
   async function confirmReturn() {
     setBusy(true);
     try {
-      const res = await returnLoan(target.loanId);
-      if (res.returnedLate) {
-        const days = `${res.daysLate} ${res.daysLate === 1 ? "day" : "days"}`;
-        setToast({
-          message: `Returned ${days} late. A fine of ${peso(res.fineAmount)} was added.`,
-          severity: "warning",
-        });
-      } else {
-        setToast({ message: "Book returned. Thank you!", severity: "success" });
-      }
+      const res = await requestReturn(target.loanId);
+      setToast({ message: res.message, severity: "success" });
     } catch (err) {
       setToast({ message: err.message, severity: "error" });
     } finally {
@@ -90,6 +84,7 @@ export default function MyBooks() {
               onChange={setTab}
               options={[
                 { key: "current", label: "Current checkouts", count: loans.length },
+                { key: "requests", label: "Borrow requests", count: requests.length },
                 { key: "history", label: "Reading history", count: history.length },
               ]}
             />
@@ -119,13 +114,41 @@ export default function MyBooks() {
                         <td className={cell}>{loan.dueDate}</td>
                         <td className="whitespace-nowrap px-6 py-4"><Pill tone={status.color}>{status.label}</Pill></td>
                         <td className="px-6 py-4 text-right">
-                          <Button size="sm" onClick={() => setTarget(loan)} className={`gap-1.5 text-xs ${primaryBtn}`}>
-                            <Undo2 className="h-3.5 w-3.5" />Return
-                          </Button>
+                          {loan.returnRequested ? (
+                            <Pill tone="info">Return requested</Pill>
+                          ) : (
+                            <Button size="sm" onClick={() => setTarget(loan)} className={`gap-1.5 text-xs ${primaryBtn}`}>
+                              <Undo2 className="h-3.5 w-3.5" />Return
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            ))}
+
+          {tab === "requests" &&
+            (requests.length === 0 ? (
+              <EmptyState icon={ClipboardList} title="No pending requests" text="Borrow requests you send show up here until staff approve them." />
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    <th className={thClass}>Book</th>
+                    <th className={thClass}>Requested</th>
+                    <th className={thClass}>Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF3F0]">
+                  {requests.map((r) => (
+                    <tr key={r.requestId} className="transition-colors hover:bg-[#FAFCFB]">
+                      <td className="px-6 py-4"><BookCell book={r} /></td>
+                      <td className={cell}>{r.requestedAt}</td>
+                      <td className="whitespace-nowrap px-6 py-4"><Pill tone="warning">Waiting for staff approval</Pill></td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             ))}
@@ -162,9 +185,9 @@ export default function MyBooks() {
 
       <ConfirmDialog
         open={Boolean(target)}
-        title="Return this book?"
-        message={target ? `Return "${target.title}"? If it is late, a fine will be added.` : ""}
-        confirmLabel="Return book"
+        title="Request to return this book?"
+        message={target ? `Send a return request for "${target.title}"? Hand the book to the library desk. Staff will approve the return, and a fine is added if it is late.` : ""}
+        confirmLabel="Send request"
         busy={busy}
         onConfirm={confirmReturn}
         onCancel={() => setTarget(null)}

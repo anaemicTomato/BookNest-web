@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ChartNoAxesCombined, Printer, TrendingUp } from "lucide-react";
+import { toast } from "sonner";
+import { AlertTriangle, ArrowLeftRight, ChartNoAxesCombined, FileDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PageHeader from "../../components/PageHeader";
 import { ErrorBanner, Pill, Spinner, cardClass, inputClass, outlineBtn, primaryBtn } from "../../components/kit";
+import { useAuth } from "../../auth/AuthContext";
+import ReportPreviewModal from "../../components/ReportPreviewModal";
+import { buildReportPdf } from "../../utils/reportPdf";
 import { getActiveLoansReport, getOverdueReport, getPopularReport } from "../../api/staff";
 
 const isoDay = (d) => d.toISOString().slice(0, 10);
@@ -50,6 +54,7 @@ function Row({ name, detail, children }) {
 }
 
 export default function Reports() {
+  const { user } = useAuth();
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 6);
@@ -59,14 +64,17 @@ export default function Reports() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [preview, setPreview] = useState(null); // { doc, filename } while the PDF preview is open
 
   useEffect(() => {
     let ignore = false;
     Promise.all([getActiveLoansReport(), getOverdueReport(), getPopularReport(from, to)])
       .then(([active, overdue, popular]) => {
         if (ignore) return;
-        setData({ active, overdue, popular });
+        setData({ active, overdue, popular, from, to });
         setError("");
+        // the first load happens by itself; only the Generate button gives feedback
+        if (reloadKey > 0) toast.success("Report generated.");
       })
       .catch((err) => { if (!ignore) setError(err.message); });
     return () => { ignore = true; };
@@ -94,8 +102,13 @@ export default function Reports() {
 
         <div className="ml-auto flex flex-wrap gap-2">
           <Button onClick={generate} className={`h-10 px-5 text-sm ${primaryBtn}`}>Generate report</Button>
-          <Button variant="outline" onClick={() => window.print()} className={`h-10 gap-2 px-4 text-sm ${outlineBtn}`}>
-            <Printer className="h-4 w-4" />Export PDF
+          <Button
+            variant="outline"
+            disabled={!data}
+            onClick={() => setPreview(buildReportPdf({ data, from: data.from, to: data.to, generatedBy: `${user.fullName} (${user.role})` }))}
+            className={`h-10 gap-2 px-4 text-sm ${outlineBtn}`}
+          >
+            <FileDown className="h-4 w-4" />Export PDF
           </Button>
         </div>
       </div>
@@ -170,6 +183,8 @@ export default function Reports() {
           </ReportCard>
         </div>
       )}
+
+      {preview && <ReportPreviewModal report={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }

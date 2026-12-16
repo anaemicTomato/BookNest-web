@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
-import { Pencil, Plus, RotateCcw, Trash2, UserRoundX, UsersRound, ClipboardCheck } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2, UserRoundX, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageHeader from "../../components/PageHeader";
 import ListCard from "../../components/ListCard";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import MemberFormModal from "../../components/MemberFormModal";
-import RegistrationRequestsModal from "../../components/RegistrationRequestsModal";
 import Toast from "../../components/Toast";
 import {
   EmptyState, ErrorBanner, Initials, Pill, SearchInput, Spinner,
   dangerOutlineBtn, outlineBtn, primaryBtn, thClass,
 } from "../../components/kit";
-import { getPendingRegistrations, getStaffMembers, setMemberActive } from "../../api/staff";
+import { getStaffMembers, setMemberActive } from "../../api/staff";
 import { deleteMember } from "../../api/admin";
 import { useAuth } from "../../auth/AuthContext";
 
@@ -25,14 +24,12 @@ export default function Members() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin"; // only an admin sees the Delete button
   const [rows, setRows] = useState(null);
-  const [pending, setPending] = useState([]); // registration requests waiting for approval
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState(null);
 
   const [form, setForm] = useState(null); // { member } while Add/Edit is open (null member = adding)
-  const [requestsOpen, setRequestsOpen] = useState(false);
   const [target, setTarget] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -53,14 +50,6 @@ export default function Members() {
       clearTimeout(timer);
     };
   }, [search, reloadKey]);
-
-  useEffect(() => {
-    let ignore = false;
-    getPendingRegistrations()
-      .then((data) => { if (!ignore) setPending(data); })
-      .catch((err) => { if (!ignore) setError(err.message); });
-    return () => { ignore = true; };
-  }, [reloadKey]);
 
   const reload = () => setReloadKey((key) => key + 1);
 
@@ -92,25 +81,17 @@ export default function Members() {
     }
   }
 
-  const waiting = pending.length;
-
   return (
     <div className="space-y-5">
-      <PageHeader icon={UsersRound} eyebrow="Library operations" title="Members" subtitle="Manage member accounts.">
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={waiting === 0} onClick={() => setRequestsOpen(true)} className={`h-10 gap-2 px-4 text-sm font-bold ${outlineBtn}`}>
-            <ClipboardCheck className="h-4 w-4" />
-            Registration requests{waiting > 0 ? ` (${waiting})` : ""}
-          </Button>
-          <Button onClick={() => setForm({ member: null })} className={`h-10 gap-2 px-4 text-sm ${primaryBtn}`}>
-            <Plus className="h-4 w-4" />Add member
-          </Button>
-        </div>
+      <PageHeader icon={UsersRound} eyebrow="Library operations" title="Members" subtitle="Register and manage member accounts. New members are registered in person.">
+        <Button onClick={() => setForm({ member: null })} className={`h-10 gap-2 px-4 text-sm ${primaryBtn}`}>
+          <Plus className="h-4 w-4" />Add member
+        </Button>
       </PageHeader>
 
       {error && <ErrorBanner title="Something went wrong" message={error} />}
 
-      <ListCard toolbar={<SearchInput value={search} onChange={setSearch} placeholder="Search by name, email or member ID" />}>
+      <ListCard toolbar={<SearchInput value={search} onChange={setSearch} placeholder="Search by name, email or ID number" />}>
         {!rows && !error && <Spinner label="Loading members..." />}
         {rows && rows.length === 0 && <EmptyState icon={UsersRound} title="No members found" text="Try a different search." />}
 
@@ -134,7 +115,7 @@ export default function Members() {
                         <Initials name={m.fullName} />
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-[#405B50]">{m.fullName}</p>
-                          <p className="truncate text-xs text-[#91A39A]">{m.email}</p>
+                          <p className="truncate text-xs text-[#91A39A]">{m.idNumber ? `${m.idNumber} · ` : ""}{m.email}</p>
                         </div>
                       </div>
                     </td>
@@ -182,16 +163,6 @@ export default function Members() {
           }}
         />
       )}
-      {requestsOpen && (
-        <RegistrationRequestsModal
-          rows={pending}
-          onClose={() => setRequestsOpen(false)}
-          onDecided={(message, severity) => {
-            setToast({ message, severity });
-            reload();
-          }}
-        />
-      )}
 
       <ConfirmDialog
         open={Boolean(target)}
@@ -205,7 +176,7 @@ export default function Members() {
       <ConfirmDialog
         open={Boolean(deleting)}
         title="Delete this member account?"
-        message={`Are you really sure you want to delete ${deleting?.fullName ?? "this member"}? The account will be removed for good and this cannot be undone.`}
+        message={`Are you really sure you want to delete ${deleting?.fullName ?? "this member"}? The account and its borrowing history will be removed for good and this cannot be undone. A member who still has borrowed books cannot be deleted.`}
         confirmLabel="Yes, delete"
         danger
         busy={busy}

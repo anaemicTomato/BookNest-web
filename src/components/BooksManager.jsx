@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Archive, ArchiveRestore, BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, BookOpen, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ListCard from "./ListCard";
 import CategoryChips from "./CategoryChips";
 import BookCover from "./BookCover";
 import BookFormModal from "./BookFormModal";
 import BookInfoModal from "./BookInfoModal";
+import CategoriesModal from "./CategoriesModal";
 import ConfirmDialog from "./ConfirmDialog";
 import Toast from "./Toast";
 import {
@@ -26,6 +27,8 @@ export default function BooksManager({ admin = false }) {
   const [status, setStatus] = useState("all"); // all, active or archived (admin only)
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [catKey, setCatKey] = useState(0);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   const [form, setForm] = useState(null); // { book } while Add/Edit is open (null book = adding)
   const [info, setInfo] = useState(null);
@@ -40,7 +43,7 @@ export default function BooksManager({ admin = false }) {
       .then((data) => { if (!ignore) setCategories(data); })
       .catch((err) => { if (!ignore) setError(err.message); });
     return () => { ignore = true; };
-  }, []);
+  }, [catKey]);
 
   useEffect(() => {
     let ignore = false;
@@ -88,24 +91,31 @@ export default function BooksManager({ admin = false }) {
       <ListCard
         toolbar={
           <>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <SearchInput value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
-              <div className="flex flex-wrap items-center gap-3">
-                {admin && books && (
-                  <FilterTabs
-                    value={status}
-                    onChange={setStatus}
-                    options={[
-                      { key: "all", label: "All", count: counts.all },
-                      { key: "active", label: "Active", count: counts.active },
-                      { key: "archived", label: "Archived", count: counts.archived },
-                    ]}
-                  />
-                )}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-[240px] flex-1">
+                <SearchInput value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
+              </div>
+              {admin && books && (
+                <FilterTabs
+                  value={status}
+                  onChange={setStatus}
+                  options={[
+                    { key: "all", label: "All", count: counts.all },
+                    { key: "active", label: "Active", count: counts.active },
+                    { key: "archived", label: "Archived", count: counts.archived },
+                  ]}
+                />
+              )}
+              {/* the two buttons always stay together, even when the toolbar wraps */}
+              <div className="flex shrink-0 items-center gap-2">
+                <Button variant="outline" onClick={() => setCategoriesOpen(true)} className={`h-10 gap-2 px-4 text-sm font-bold ${outlineBtn}`}>
+                  <Tags className="h-4 w-4" />
+                  Edit categories
+                </Button>
                 <Button
                   disabled={categories.length === 0}
                   onClick={() => setForm({ book: null })}
-                  className={`h-10 gap-2 px-4 text-sm ${primaryBtn}`}
+                  className={`h-10 gap-2 whitespace-nowrap px-4 text-sm ${primaryBtn}`}
                 >
                   <Plus className="h-4 w-4" />
                   Add book
@@ -205,6 +215,20 @@ export default function BooksManager({ admin = false }) {
         />
       )}
       {info && <BookInfoModal book={info} onClose={() => setInfo(null)} />}
+      {categoriesOpen && (
+        <CategoriesModal
+          categories={categories}
+          onClose={() => {
+            setCategoriesOpen(false);
+            reload(); // category names are shown in the book list
+          }}
+          onChanged={(message) => {
+            setToast({ message, severity: "success" });
+            setCatKey((k) => k + 1);
+            setCategoryId(null); // the chosen filter may have been renamed or deleted
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(target)}
