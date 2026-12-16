@@ -9,6 +9,7 @@ import "./index.css";
 import theme from "./theme";
 import { AuthProvider } from "./auth/AuthContext";
 import App from "./App";
+import { Toaster } from "@/components/ui/sonner";
 
 
 createRoot(document.getElementById("root")).render(
@@ -18,6 +19,7 @@ createRoot(document.getElementById("root")).render(
       <BrowserRouter>
         <AuthProvider>
           <App />
+          <Toaster richColors closeButton position="top-right" />
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

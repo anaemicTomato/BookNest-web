@@ -5,7 +5,7 @@ import AppModal, { useModalClose } from "./AppModal";
 import { ErrorBanner, Field, IconInput, outlineBtn, primaryBtn } from "./kit";
 import NameFields from "./NameFields";
 import IdNumberInput from "./IdNumberInput";
-import { ID_PATTERN, nameParts } from "../utils/people";
+import { ID_PATTERN, NAME_RULE, nameParts, namesAreValid } from "../utils/people";
 import { createMember, updateMember } from "../api/staff";
 
 // Add a member (member = null) or edit one. Members added here are approved straight away.
@@ -17,6 +17,7 @@ export default function MemberFormModal({ member, onClose, onSaved }) {
     email: member?.email ?? "",
     idNumber: member?.idNumber ?? "",
     password: "",
+    confirm: "",
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -30,8 +31,16 @@ export default function MemberFormModal({ member, onClose, onSaved }) {
       setError("The ID number must look like 2024-0336.");
       return;
     }
+    if (!namesAreValid(form)) {
+      setError(NAME_RULE);
+      return;
+    }
     if (form.password && form.password.length < 8) {
       setError("The password needs at least 8 characters.");
+      return;
+    }
+    if (form.password !== form.confirm) {
+      setError("The passwords do not match.");
       return;
     }
     setSaving(true);
@@ -73,10 +82,13 @@ export default function MemberFormModal({ member, onClose, onSaved }) {
         <IdNumberInput id="m-id" value={form.idNumber} onChange={(v) => setForm((f) => ({ ...f, idNumber: v }))} hint={editing ? "The member logs in with this number. You can change it." : "The member logs in with this number, e.g. 2024-0336."} />
         <Field
           id="m-pass"
-          label={editing ? "New password (optional)" : "Temporary password"}
-          hint={editing ? "Leave empty to keep the current password. Otherwise at least 8 characters." : "At least 8 characters. Share it with the member."}
+          label={editing ? "New password (optional)" : "Password"}
+          hint={editing ? "Leave empty to keep the current password. Otherwise at least 8 characters." : "At least 8 characters."}
         >
           <IconInput icon={LockKeyhole} id="m-pass" type="password" value={form.password} onChange={change("password")} placeholder="••••••••" required={!editing} autoComplete="new-password" />
+        </Field>
+        <Field id="m-confirm" label={editing ? "Confirm new password" : "Confirm password"}>
+          <IconInput icon={LockKeyhole} id="m-confirm" type="password" value={form.confirm} onChange={change("confirm")} placeholder="••••••••" required={!editing || Boolean(form.password)} autoComplete="new-password" />
         </Field>
       </form>
     </AppModal>

@@ -125,7 +125,7 @@ function IssuePanel({ books, categories, settings, initialSelection, onToast, on
 
     if (failed.length === 0) {
       onToast({
-        message: `Issued ${issued.length} ${issued.length === 1 ? "book" : "books"} to ${member.fullName}.`,
+        message: `Transaction successful. Issued ${issued.length} ${issued.length === 1 ? "book" : "books"} to ${member.fullName}.`,
         severity: "success",
       });
       setSelection(null);
@@ -176,9 +176,14 @@ function IssuePanel({ books, categories, settings, initialSelection, onToast, on
         <SummaryLine label="Due date" value={fmt(due)} />
         {unpaid > 0 && <Notice>Unpaid fine of {peso(unpaid)}. Ask the member to pay it at the desk.</Notice>}
         {!selection && <p className="text-xs text-[#91A39A]">Click a member in the list, then tick the books they want to borrow.</p>}
-        <Button disabled={count === 0 || busy} onClick={confirmIssue} className={`mt-auto h-11 w-full text-sm ${primaryBtn}`}>
-          {busy ? "Please wait…" : `Confirm issue${count > 1 ? ` (${count} books)` : ""}`}
-        </Button>
+        <div className="mt-auto flex gap-2">
+          <Button variant="outline" disabled={!selection || busy} onClick={() => setSelection(null)} className={`h-11 px-5 text-sm ${outlineBtn}`}>
+            Cancel
+          </Button>
+          <Button disabled={count === 0 || busy} onClick={confirmIssue} className={`h-11 flex-1 text-sm ${primaryBtn}`}>
+            {busy ? "Please wait…" : `Confirm issue${count > 1 ? ` (${count} books)` : ""}`}
+          </Button>
+        </div>
       </Summary>
 
       {modalMember && (
@@ -251,7 +256,7 @@ function ReturnPanel({ initialSelection, onToast, onBooksChanged }) {
     setMembersKey((k) => k + 1);
     onBooksChanged();
 
-    let message = `Returned ${returned.length} ${returned.length === 1 ? "book" : "books"} from ${member.fullName}.`;
+    let message = `Transaction successful. Returned ${returned.length} ${returned.length === 1 ? "book" : "books"} from ${member.fullName}.`;
     if (lateCount > 0) {
       message += ` ${lateCount} late, fines of ${peso(fineTotal)}.`;
       if (paidCount > 0) message += " Marked as paid.";
@@ -320,9 +325,14 @@ function ReturnPanel({ initialSelection, onToast, onBooksChanged }) {
           Fines paid at the desk
         </label>
         {!selection && <p className="text-xs text-[#91A39A]">Click a member in the list, then tick the books they are returning.</p>}
-        <Button disabled={count === 0 || busy} onClick={confirmReturn} className={`mt-auto h-11 w-full text-sm ${primaryBtn}`}>
-          {busy ? "Please wait…" : `Confirm return${count > 1 ? ` (${count} books)` : ""}`}
-        </Button>
+        <div className="mt-auto flex gap-2">
+          <Button variant="outline" disabled={!selection || busy} onClick={() => { setSelection(null); setPaid(false); }} className={`h-11 px-5 text-sm ${outlineBtn}`}>
+            Cancel
+          </Button>
+          <Button disabled={count === 0 || busy} onClick={confirmReturn} className={`h-11 flex-1 text-sm ${primaryBtn}`}>
+            {busy ? "Please wait…" : `Confirm return${count > 1 ? ` (${count} books)` : ""}`}
+          </Button>
+        </div>
       </Summary>
 
       {modalMember && (

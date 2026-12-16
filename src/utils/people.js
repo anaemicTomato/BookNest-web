@@ -23,3 +23,12 @@ export function formatIdNumber(raw) {
   return digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
 }
 
+
+// Names can only have letters (any language), spaces, hyphens, apostrophes and periods: no digits or symbols
+export const cleanName = (value) => value.replace(/[^\p{L}\s.'’-]/gu, "");
+export const NAME_PATTERN = /^\p{L}[\p{L}\s.'’-]*$/u;
+export const namesAreValid = (form) =>
+  NAME_PATTERN.test(form.firstName.trim()) &&
+  NAME_PATTERN.test(form.lastName.trim()) &&
+  (!form.middleName.trim() || NAME_PATTERN.test(form.middleName.trim()));
+export const NAME_RULE = "Names can only have letters, spaces, hyphens, apostrophes and periods.";

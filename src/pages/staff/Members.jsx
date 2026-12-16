@@ -176,7 +176,7 @@ export default function Members() {
       <ConfirmDialog
         open={Boolean(deleting)}
         title="Delete this member account?"
-        message={`Are you really sure you want to delete ${deleting?.fullName ?? "this member"}? The account will be removed for good and this cannot be undone.`}
+        message={`Are you really sure you want to delete ${deleting?.fullName ?? "this member"}? The account and its borrowing history will be removed for good and this cannot be undone. A member who still has borrowed books cannot be deleted.`}
         confirmLabel="Yes, delete"
         danger
         busy={busy}

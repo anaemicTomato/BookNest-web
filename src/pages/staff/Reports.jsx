@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { AlertTriangle, ArrowLeftRight, ChartNoAxesCombined, FileDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PageHeader from "../../components/PageHeader";
 import { ErrorBanner, Pill, Spinner, cardClass, inputClass, outlineBtn, primaryBtn } from "../../components/kit";
 import { useAuth } from "../../auth/AuthContext";
-import { downloadReportPdf } from "../../utils/reportPdf";
+import ReportPreviewModal from "../../components/ReportPreviewModal";
+import { buildReportPdf } from "../../utils/reportPdf";
 import { getActiveLoansReport, getOverdueReport, getPopularReport } from "../../api/staff";
 
 const isoDay = (d) => d.toISOString().slice(0, 10);
@@ -53,6 +55,7 @@ function Row({ name, detail, children }) {
 
 export default function Reports() {
   const { user } = useAuth();
+  const { user } = useAuth();
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 6);
@@ -62,6 +65,7 @@ export default function Reports() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [preview, setPreview] = useState(null); // { doc, filename } while the PDF preview is open
 
   useEffect(() => {
     let ignore = false;
@@ -69,7 +73,10 @@ export default function Reports() {
       .then(([active, overdue, popular]) => {
         if (ignore) return;
         setData({ active, overdue, popular, from, to });
+        setData({ active, overdue, popular, from, to });
         setError("");
+        // the first load happens by itself; only the Generate button gives feedback
+        if (reloadKey > 0) toast.success("Report generated.");
       })
       .catch((err) => { if (!ignore) setError(err.message); });
     return () => { ignore = true; };
@@ -100,7 +107,7 @@ export default function Reports() {
           <Button
             variant="outline"
             disabled={!data}
-            onClick={() => downloadReportPdf({ data, from: data.from, to: data.to, generatedBy: `${user.fullName} (${user.role})` })}
+            onClick={() => setPreview(buildReportPdf({ data, from: data.from, to: data.to, generatedBy: `${user.fullName} (${user.role})` }))}
             className={`h-10 gap-2 px-4 text-sm ${outlineBtn}`}
           >
             <FileDown className="h-4 w-4" />Export PDF
@@ -178,6 +185,8 @@ export default function Reports() {
           </ReportCard>
         </div>
       )}
+
+      {preview && <ReportPreviewModal report={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }

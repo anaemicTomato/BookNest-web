@@ -8,9 +8,10 @@ const GREY = [110, 125, 118];
 const longDate = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-// Builds the library report as a real PDF document (not a print of the screen) and downloads it.
+// Builds the library report as a real PDF document (not a print of the screen).
+// Returns { doc, filename }: the caller previews it first and calls doc.save(filename) only when the user confirms.
 // data = { active, overdue, popular } from the report endpoints.
-export function downloadReportPdf({ data, from, to, generatedBy }) {
+export function buildReportPdf({ data, from, to, generatedBy }) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 15;
@@ -101,5 +102,5 @@ export function downloadReportPdf({ data, from, to, generatedBy }) {
     doc.text(`Page ${i} of ${pages}`, pageW - margin, 290, { align: "right" });
   }
 
-  doc.save(`BookNest-Report-${now.toISOString().slice(0, 10)}.pdf`);
+  return { doc, filename: `BookNest-Report-${now.toISOString().slice(0, 10)}.pdf` };
 }

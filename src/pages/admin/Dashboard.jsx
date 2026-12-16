@@ -245,7 +245,7 @@ export default function Dashboard() {
                   </p>
                 </div>
               ) : (
-                <div className="mt-7 flex flex-1 flex-col justify-center gap-6">
+                <div className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
                   {data.booksByCategory.map((c, index) => (
                     <div key={c.category}>
                       <div className="mb-2 flex items-center justify-between gap-3">
@@ -315,7 +315,7 @@ export default function Dashboard() {
                     <tr className="bg-[#F8FAF9] text-[10px] font-bold uppercase tracking-wider text-[#91A39A]">
                       <th className="px-6 py-3">Who</th>
                       <th className="px-6 py-3">What happened</th>
-                      <th className="px-6 py-3 text-right">Time</th>
+                      <th className="px-6 py-3 text-right">Date &amp; time</th>
                     </tr>
                   </thead>
 
