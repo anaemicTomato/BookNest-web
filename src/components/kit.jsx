@@ -112,8 +112,11 @@ export function FilterTabs({ options, value, onChange, size = "md" }) {
 }
 
 export function Initials({ name = "", small = false }) {
-  const text =
-    name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const parts = name.trim().split(/\s+/);
+
+  const text = parts.length > 1
+    ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+    : parts[0]?.[0]?.toUpperCase() || "?";
   return (
     <div className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#70c0ba] to-[#5da8b8] font-extrabold text-white shadow-md shadow-[#4BC3A8]/20 ${small ? "h-9 w-9 text-[11px]" : "h-10 w-10 text-xs"}`}>
       {text}

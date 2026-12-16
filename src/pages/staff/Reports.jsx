@@ -55,6 +55,7 @@ function Row({ name, detail, children }) {
 
 export default function Reports() {
   const { user } = useAuth();
+  const { user } = useAuth();
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 6);
@@ -71,6 +72,7 @@ export default function Reports() {
     Promise.all([getActiveLoansReport(), getOverdueReport(), getPopularReport(from, to)])
       .then(([active, overdue, popular]) => {
         if (ignore) return;
+        setData({ active, overdue, popular, from, to });
         setData({ active, overdue, popular, from, to });
         setError("");
         // the first load happens by itself; only the Generate button gives feedback
