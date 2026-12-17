@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookMarked, BookOpen, ClipboardList, Undo2 } from "lucide-react";
+import { BookMarked, BookOpen, ClipboardList, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageHeader from "../../components/PageHeader";
 import ListCard from "../../components/ListCard";
@@ -7,7 +7,7 @@ import BookCover from "../../components/BookCover";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import Toast from "../../components/Toast";
 import { EmptyState, ErrorBanner, FilterTabs, Pill, Spinner, primaryBtn, thClass } from "../../components/kit";
-import { getBorrowRequests, getCurrentLoans, getHistory, requestReturn } from "../../api/member";
+import { cancelBorrowRequest, cancelReturnRequest, getBorrowRequests, getCurrentLoans, getHistory, requestReturn } from "../../api/member";
 import { dueStatus } from "../../utils/loans";
 
 function BookCell({ book }) {
@@ -69,6 +69,19 @@ export default function MyBooks() {
     }
   }
 
+  async function cancelRequest(action) {
+    setBusy(true);
+    try {
+      const res = await action();
+      setToast({ message: res.message, severity: "success" });
+    } catch (err) {
+      setToast({ message: err.message, severity: "error" });
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader icon={BookMarked} eyebrow="My account" title="My books" subtitle="Your current checkouts and reading history." />
@@ -115,7 +128,12 @@ export default function MyBooks() {
                         <td className="whitespace-nowrap px-6 py-4"><Pill tone={status.color}>{status.label}</Pill></td>
                         <td className="px-6 py-4 text-right">
                           {loan.returnRequested ? (
-                            <Pill tone="info">Return requested</Pill>
+                            <div className="flex items-center justify-end gap-2">
+                              <Pill tone="info">Return requested</Pill>
+                              <Button size="sm" variant="outline" disabled={busy} onClick={() => cancelRequest(() => cancelReturnRequest(loan.loanId))} className="gap-1.5 text-xs">
+                                <X className="h-3.5 w-3.5" />Cancel
+                              </Button>
+                            </div>
                           ) : (
                             <Button size="sm" onClick={() => setTarget(loan)} className={`gap-1.5 text-xs ${primaryBtn}`}>
                               <Undo2 className="h-3.5 w-3.5" />Return
@@ -139,6 +157,7 @@ export default function MyBooks() {
                     <th className={thClass}>Book</th>
                     <th className={thClass}>Requested</th>
                     <th className={thClass}>Status</th>
+                    <th className={thClass} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEF3F0]">
@@ -147,6 +166,17 @@ export default function MyBooks() {
                       <td className="px-6 py-4"><BookCell book={r} /></td>
                       <td className={cell}>{r.requestedAt}</td>
                       <td className="whitespace-nowrap px-6 py-4"><Pill tone="warning">Waiting for staff approval</Pill></td>
+                      <td className="px-6 py-4 text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => cancelRequest(() => cancelBorrowRequest(r.requestId))}
+                          className="gap-1.5 text-xs"
+                        >
+                          <X className="h-3.5 w-3.5" />Cancel
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

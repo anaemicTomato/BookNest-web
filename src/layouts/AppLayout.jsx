@@ -1,5 +1,8 @@
+import { useState } from "react";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Bell, BookOpen, LogOut } from "lucide-react";
+import { useNotifications } from "../utils/useNotifications";
 
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -16,6 +19,10 @@ export default function AppLayout({ role, groups }) {
   const navigate = useNavigate();
   const location = useLocation();
   const config = ROLES[role] ?? ROLES.member;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { message } = useNotifications(role, user?.fullName);
+  const [openFor, setOpenFor] = useState(null);
+  const bellOpen = openFor === location.pathname;
 
   const allLinks = groups.flatMap((group) => group.items);
 
@@ -99,7 +106,7 @@ export default function AppLayout({ role, groups }) {
         <div className="border-t border-[#EEF3F0] p-5">
           <Button
             variant="ghost"
-            onClick={handleLogout}
+            onClick={() => setConfirmOpen(true)}
             className="h-10 w-full justify-start gap-3 rounded-xl px-3 text-xs font-bold text-[#82938B] hover:bg-red-50 hover:text-red-600"
           >
             <LogOut className="h-[18px] w-[18px]" />
@@ -123,14 +130,29 @@ export default function AppLayout({ role, groups }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative rounded-xl text-[#82938B] hover:bg-[#F0F8F4]"
-              aria-label="Notifications"
-            >
-              <Bell className="h-[19px] w-[19px]" />
-            </Button>
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setOpenFor(bellOpen ? null : location.pathname)}
+                className="relative h-11 w-11 rounded-xl text-[#82938B] hover:bg-[#F0F8F4]"
+                aria-label="Notifications"
+              >
+                <Bell className="h-6 w-6" />
+                {message && (
+                  <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white" />
+                )}
+              </Button>
+
+              <div
+                role="status"
+                className={`absolute right-0 top-full z-50 mt-2 w-72 origin-top-right rounded-xl border border-[#D5E3DC] bg-white p-4 text-sm leading-6 text-[#405B50] shadow-xl shadow-[#1E4637]/15 transition-all duration-200 ease-out ${
+                  bellOpen ? "translate-x-0 scale-100 opacity-100" : "pointer-events-none translate-x-3 scale-95 opacity-0"
+                }`}
+              >
+                {message ?? "You have no new notifications."}
+              </div>
+          </div>
 
             <div className="hidden h-8 w-px bg-[#E9EFEC] sm:block" />
 
@@ -155,7 +177,7 @@ export default function AppLayout({ role, groups }) {
               <BookOpen className="h-5 w-5 text-[#36AA91]" />
               <span className="text-sm font-extrabold text-[#203C34]">BookNest</span>
             </div>
-            <Button variant="ghost" size="sm" onClick={handleLogout} className="gap-2 text-xs text-[#82938B]">
+            <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(true)} className="gap-2 text-xs text-[#82938B]">
               <LogOut className="h-4 w-4" />
               Sign out
             </Button>
@@ -189,6 +211,17 @@ export default function AppLayout({ role, groups }) {
             <Outlet />
           </div>
         </main>
+
+        <ConfirmDialog
+          open={confirmOpen}
+          danger
+          title="Sign out?"
+          message="Are you sure you want to sign out of BookNest?"
+          confirmLabel="Sign out"
+          onConfirm={handleLogout}
+          onCancel={() => setConfirmOpen(false)}
+        />
+        
       </div>
     </div>
   );
