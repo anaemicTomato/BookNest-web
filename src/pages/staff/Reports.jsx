@@ -55,7 +55,6 @@ function Row({ name, detail, children }) {
 
 export default function Reports() {
   const { user } = useAuth();
-  const { user } = useAuth();
   const [from, setFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 6);

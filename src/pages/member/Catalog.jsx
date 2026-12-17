@@ -57,7 +57,7 @@ export default function Catalog() {
       />
 
       <div className={`${cardClass} space-y-4 p-5`}>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search by title or author" />
+        <SearchInput value={search} onChange={setSearch} placeholder="Search by title, author or ISBN" />
         <CategoryChips categories={categories} value={categoryId} onChange={setCategoryId} />
       </div>
 

@@ -123,11 +123,20 @@ export default function LoanStatus() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EEF3F0]">
-                      {data.fines.map((f) => (
-                        <tr key={f.fineId}>
-                          <td className="px-4 py-3 font-semibold text-[#405B50]">{f.title}</td>
+                      {data.fines.map((f, i) => (
+                        <tr key={f.fineId || `accruing-${i}`}>
+                          <td className="px-4 py-3 font-semibold text-[#405B50]">
+                            {f.title}
+                            {f.isAccruing && (
+                              <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-amber-600">
+                                Accruing
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-[#71847A]">{f.daysLate}</td>
-                          <td className="px-4 py-3 text-right font-bold tabular-nums text-[#29463C]">{peso(f.amount)}</td>
+                          <td className="px-4 py-3 text-right font-bold tabular-nums text-[#29463C]">
+                            {peso(f.amount)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -136,7 +145,9 @@ export default function LoanStatus() {
               )}
 
               <Notice>
-                Fines are {peso(data.finePerDay)} per day late. Pay at the library desk and staff will record it.
+                Fines are {peso(data.finePerDay)} per day late. Amounts marked “Accruing”
+                update while the book is still out; the official fine is recorded when staff
+                approve the return. Pay at the library desk and staff will mark it paid.
               </Notice>
             </div>
           </Panel>
